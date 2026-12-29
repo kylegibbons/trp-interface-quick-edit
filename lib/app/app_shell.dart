@@ -5,6 +5,7 @@ import '../features/all_units/all_units_view.dart';
 import '../features/connection/access_notice.dart';
 import '../features/connection/connection_notice.dart';
 import '../features/live_recent/live_recent_view.dart';
+import '../features/shared/external_navigation.dart';
 import 'app_controller.dart';
 import 'app_theme.dart';
 import 'app_version.dart';
@@ -50,6 +51,14 @@ class AppShell extends StatelessWidget {
                     ),
                   ),
                   actions: [
+                    IconButton(
+                      key: const Key('github-issues-link'),
+                      tooltip: 'GitHub issues',
+                      onPressed: () => openExternalUrl(
+                        'https://github.com/kylegibbons/trp-interface-quick-edit/issues',
+                      ),
+                      icon: const Icon(Icons.bug_report_outlined),
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: _ConnectionStatusIcon(controller: controller),

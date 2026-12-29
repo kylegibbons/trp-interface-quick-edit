@@ -37,7 +37,8 @@ class AppController extends ChangeNotifier {
     UnitCatalogue? initialCatalogue,
     this.saveTimeout = const Duration(seconds: 5),
   }) : _storage = storage ?? MemoryPreferenceStorage(),
-       _catalogue = initialCatalogue ?? UnitCatalogue.empty {
+       _catalogue = initialCatalogue ?? UnitCatalogue.empty,
+       _catalogueLoaded = initialCatalogue != null {
     _preferencesStore = AllUnitsPreferencesStore(_storage);
     _preferences = decodeAllUnitsPreferences(
       _storage.readString(allUnitsPreferencesStorageKey),
@@ -71,6 +72,9 @@ class AppController extends ChangeNotifier {
   int _messageCount = 0;
 
   UnitCatalogue _catalogue;
+  bool _catalogueLoaded;
+  int _callListGeneration = 0;
+  bool _hideNamedCalls = false;
   CallsState _calls = CallsState();
   double? _statusNowS;
   late AllUnitsPreferences _preferences;
@@ -100,6 +104,13 @@ class AppController extends ChangeNotifier {
   int get messageCount => _messageCount;
 
   UnitCatalogue get catalogue => _catalogue;
+
+  /// True once the talkgroups catalogue was received or supplied initially.
+  bool get catalogueLoaded => _catalogueLoaded;
+
+  /// Session-only filter hiding calls whose source units are all explicitly
+  /// named. It is not persisted and survives greeting resets.
+  bool get hideNamedCalls => _hideNamedCalls;
 
   CallsState get calls => _calls;
 
@@ -151,26 +162,16 @@ class AppController extends ChangeNotifier {
     return List<TalkgroupKey>.unmodifiable(available);
   }
 
-  /// Resolves a talkgroup label from catalogue names, call tags or its id.
+  /// Resolves a call's talkgroup label from its tag, the live catalogue name
+  /// or its numeric id.
+  String callTalkgroupLabel(CallEntry entry) {
+    return talkgroupLabelForCall(entry, _catalogue);
+  }
+
+  /// Resolves an avoided talkgroup label from the live catalogue name or its
+  /// numeric id.
   String talkgroupLabel(TalkgroupKey key) {
-    final known = _catalogue.talkgroupName(key.systemId, key.talkgroupId);
-    if (known != null) {
-      return known;
-    }
-    for (final entry in <CallEntry>[
-      ..._calls.completed.visible,
-      ..._calls.completed.pending,
-      ..._calls.completed.historyQueue,
-    ]) {
-      if (talkgroupKeyForCall(entry, _catalogue.systems) != key) {
-        continue;
-      }
-      final tag = entry.record.talkgroupTag.trim();
-      if (tag.isNotEmpty) {
-        return tag;
-      }
-    }
-    return 'Talkgroup ${key.talkgroupId}';
+    return talkgroupLabelForKey(_catalogue, key);
   }
 
   /// Resolves a system's short display name, then fallbacks.
@@ -233,6 +234,57 @@ class AppController extends ChangeNotifier {
     }
     unawaited(_avoidedTalkgroupsStore.save(_avoidedTalkgroups));
     notifyListeners();
+  }
+
+  void clearAvoidedTalkgroups() {
+    if (_avoidedTalkgroups.isEmpty) {
+      return;
+    }
+    _avoidedTalkgroups.clear();
+    unawaited(_avoidedTalkgroupsStore.save(_avoidedTalkgroups));
+    notifyListeners();
+  }
+
+  void toggleHideNamedCalls() {
+    setHideNamedCalls(!_hideNamedCalls);
+  }
+
+  void setHideNamedCalls(bool hide) {
+    if (_hideNamedCalls == hide) {
+      return;
+    }
+    _hideNamedCalls = hide;
+    notifyListeners();
+  }
+
+  /// Clears visible and queued calls, paging state and any playback whose call
+  /// is no longer present, while retaining pending calls.
+  void clearCalls() {
+    _callListGeneration += 1;
+    _calls = _calls.clearCalls();
+    final activePath = _playback.activePath;
+    if (activePath != null && !_hasCallPath(activePath)) {
+      _playback.stop();
+    }
+    notifyListeners();
+  }
+
+  bool _hasCallPath(String path) {
+    for (final entry in <CallEntry>[
+      ..._calls.completed.visible,
+      ..._calls.completed.pending,
+      ..._calls.completed.historyQueue,
+    ]) {
+      if (entry.path == path) {
+        return true;
+      }
+    }
+    for (final history in _unitCallHistories.values) {
+      if (history.entries.any((entry) => entry.path == path)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Merges newly concluded calls held in the pending list into the visible
@@ -522,6 +574,8 @@ class AppController extends ChangeNotifier {
       return;
     }
     _catalogue = _catalogue.resetSession(preserveUnits: _openEditors.keys);
+    _catalogueLoaded = false;
+    _callListGeneration += 1;
     _calls = CallsState();
     _unitCallHistories.clear();
     _unitDetailLoads.clear();
@@ -560,6 +614,7 @@ class AppController extends ChangeNotifier {
         notifyListeners();
       case 'talkgroups':
         _catalogue = _catalogue.withTalkgroupsMessage(message);
+        _catalogueLoaded = true;
         notifyListeners();
       case 'mdcUnits':
         _catalogue = _catalogue.withMdcUnitsMessage(message);
@@ -642,6 +697,7 @@ class AppController extends ChangeNotifier {
       return;
     }
     final generation = _greetingGeneration;
+    final callListGeneration = _callListGeneration;
     final pageSize = _calls.completed.pageSize;
     _calls = _calls.beginOlderQuery();
     notifyListeners();
@@ -649,7 +705,9 @@ class AppController extends ChangeNotifier {
       final result = await bridge.callsQuery(
         CallsQuery(cursor: cursor, limit: pageSize),
       );
-      if (_disposed || generation != _greetingGeneration) {
+      if (_disposed ||
+          generation != _greetingGeneration ||
+          callListGeneration != _callListGeneration) {
         return;
       }
       if (result.error != null) {
@@ -668,7 +726,9 @@ class AppController extends ChangeNotifier {
         );
       }
     } on Object catch (error) {
-      if (_disposed || generation != _greetingGeneration) {
+      if (_disposed ||
+          generation != _greetingGeneration ||
+          callListGeneration != _callListGeneration) {
         return;
       }
       final message = error is RecorderBridgeException

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trp_quick_edit/api/models.dart';
 import 'package:trp_quick_edit/api/recorder_bridge.dart';
 import 'package:trp_quick_edit/app/app_controller.dart';
+import 'package:trp_quick_edit/domain/calls.dart';
 import 'package:trp_quick_edit/domain/talkgroups.dart';
 import 'package:trp_quick_edit/domain/unit_key.dart';
 import 'package:trp_quick_edit/storage/avoided_talkgroups.dart';
@@ -564,5 +566,236 @@ void main() {
       <String>['new'],
     );
     expect(controller.calls.completed.cursor, 'new-cursor');
+  });
+
+  test(
+    'catalogue labels follow live updates and loaded state resets',
+    () async {
+      final bridge = FakeRecorderBridge();
+      final controller = startController(bridge);
+      expect(controller.catalogueLoaded, isTrue);
+      const key = TalkgroupKey(7, 101);
+      expect(controller.talkgroupLabel(key), 'Fire Dispatch');
+      expect(controller.systemShortName(7), 'test');
+      expect(controller.systemShortName(99), 'System 99');
+      expect(
+        controller.talkgroupLabel(const TalkgroupKey(7, 999)),
+        'Talkgroup 999',
+      );
+
+      final untagged = CallEntry.fromJson(<String, dynamic>{
+        'path': 'untagged',
+        'record': <String, dynamic>{
+          'system_id': 7,
+          'short_name': 'test',
+          'start_time_ms': 1000,
+          'talkgroup': 101,
+          'srcList': <Map<String, dynamic>>[],
+        },
+      });
+      expect(controller.callTalkgroupLabel(untagged), 'Fire Dispatch');
+
+      bridge.emitMessage(<String, dynamic>{
+        'type': 'talkgroups',
+        'system': 'test',
+        'talkgroups': <Map<String, dynamic>>[
+          <String, dynamic>{'number': 101, 'alphaTag': 'Fire Ops'},
+        ],
+      });
+      await pumpEventQueue();
+      expect(controller.talkgroupLabel(key), 'Fire Ops');
+      expect(controller.callTalkgroupLabel(untagged), 'Fire Ops');
+
+      bridge.setConnection(connected: false);
+      await pumpEventQueue();
+      bridge.emitMessage(<String, dynamic>{
+        'type': 'config',
+        'config': <String, dynamic>{
+          'systems': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 7,
+              'shortName': 'test',
+              'name': 'Test System',
+            },
+          ],
+        },
+      });
+      await pumpEventQueue();
+      expect(controller.catalogueLoaded, isFalse);
+
+      bridge.emitMessage(<String, dynamic>{
+        'type': 'talkgroups',
+        'system': 'test',
+        'talkgroups': <Map<String, dynamic>>[
+          <String, dynamic>{'number': 101, 'alphaTag': 'Fire Updated'},
+        ],
+      });
+      await pumpEventQueue();
+      expect(controller.catalogueLoaded, isTrue);
+      expect(controller.talkgroupLabel(key), 'Fire Updated');
+
+      final freshBridge = FakeRecorderBridge();
+      final fresh = AppController(freshBridge);
+      addTearDown(fresh.dispose);
+      expect(fresh.catalogueLoaded, isFalse);
+    },
+  );
+
+  test(
+    'hide named calls is session-only and survives greeting resets',
+    () async {
+      final bridge = FakeRecorderBridge();
+      final controller = startController(bridge);
+      expect(controller.hideNamedCalls, isFalse);
+      controller.toggleHideNamedCalls();
+      expect(controller.hideNamedCalls, isTrue);
+
+      bridge.setConnection(connected: false);
+      await pumpEventQueue();
+      bridge.emitMessage(<String, dynamic>{
+        'type': 'config',
+        'config': <String, dynamic>{
+          'systems': <Map<String, dynamic>>[
+            <String, dynamic>{'id': 7, 'shortName': 'test'},
+          ],
+        },
+      });
+      await pumpEventQueue();
+      expect(controller.catalogueLoaded, isFalse);
+      expect(controller.hideNamedCalls, isTrue);
+
+      bridge.emitMessage(<String, dynamic>{
+        'type': 'talkgroups',
+        'system': 'test',
+        'talkgroups': <Map<String, dynamic>>[
+          <String, dynamic>{'number': 101, 'alphaTag': 'Fire Dispatch'},
+        ],
+      });
+      await pumpEventQueue();
+      expect(controller.catalogueLoaded, isTrue);
+      expect(controller.hideNamedCalls, isTrue);
+
+      controller.setHideNamedCalls(false);
+      expect(controller.hideNamedCalls, isFalse);
+    },
+  );
+
+  test('clearCalls drops a stale in-flight older page and keeps pending calls '
+      'until the next Load N Calls', () async {
+    final bridge = FakeRecorderBridge();
+    final controller = startController(bridge);
+    bridge.emitMessage(<String, dynamic>{
+      'type': 'history',
+      'entries': <Map<String, dynamic>>[
+        for (var index = 0; index < 100; index += 1)
+          makeHistoryEntry(
+            path: 'call-$index',
+            startMs: 100000 - index,
+            callNum: index + 1,
+          ),
+      ],
+      'next': 'cursor-1',
+    });
+    await pumpEventQueue();
+
+    final completer = Completer<CallsQueryResult>();
+    bridge.callsQueryHandler = (query) => completer.future;
+    final loading = controller.loadOlderCalls();
+    await pumpEventQueue();
+    expect(controller.calls.completed.loadingOlder, isTrue);
+
+    bridge.emitMessage(<String, dynamic>{
+      'type': 'concluded',
+      'entry': makeHistoryEntry(
+        path: 'pending-before',
+        startMs: 500000,
+        callNum: 500,
+      ),
+    });
+    await pumpEventQueue();
+    expect(controller.calls.completed.pending, hasLength(1));
+
+    controller.clearCalls();
+    expect(controller.calls.completed.visible, isEmpty);
+    expect(controller.calls.completed.historyQueue, isEmpty);
+    expect(controller.calls.completed.cursor, isNull);
+    expect(controller.calls.completed.loadingOlder, isFalse);
+    expect(controller.calls.completed.olderError, isNull);
+    expect(controller.calls.completed.pending, hasLength(1));
+
+    completer.complete(
+      CallsQueryResult(
+        entries: <Map<String, dynamic>>[
+          makeHistoryEntry(path: 'stale-older', startMs: 1, callNum: 999),
+        ],
+        next: 'cursor-2',
+      ),
+    );
+    await loading;
+    expect(controller.calls.completed.visible, isEmpty);
+    expect(controller.calls.completed.cursor, isNull);
+    expect(controller.calls.completed.olderError, isNull);
+
+    // Pending calls keep arriving and stay hidden until Load N Calls.
+    bridge.emitMessage(<String, dynamic>{
+      'type': 'concluded',
+      'entry': makeHistoryEntry(
+        path: 'pending-after',
+        startMs: 600000,
+        callNum: 501,
+      ),
+    });
+    await pumpEventQueue();
+    expect(controller.calls.completed.visible, isEmpty);
+    expect(
+      controller.calls.completed.pending.map((entry) => entry.path),
+      containsAll(<String>['pending-before', 'pending-after']),
+    );
+
+    controller.loadNewCalls();
+    expect(controller.calls.completed.pending, isEmpty);
+    expect(
+      controller.calls.completed.visible.map((entry) => entry.path),
+      containsAll(<String>['pending-before', 'pending-after']),
+    );
+  });
+
+  test('clearCalls stops playback for calls no longer present and keeps other '
+      'state', () async {
+    final storage = MemoryPreferenceStorage();
+    final bridge = FakeRecorderBridge();
+    final controller = startController(bridge, storage: storage);
+    bridge.emitMessage(<String, dynamic>{
+      'type': 'history',
+      'entries': <Map<String, dynamic>>[
+        makeHistoryEntry(path: 'playing', startMs: 5000, callNum: 1),
+      ],
+      'dropped': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'callNum': 42,
+          'system': 'test',
+          'talkgroup': 101,
+          'alphaTag': 'Dispatch',
+          'stage': 'notSaved',
+          'why': 'short',
+        },
+      ],
+    });
+    await pumpEventQueue();
+    const key = TalkgroupKey(7, 102);
+    controller.avoidTalkgroup(key);
+    final entry = controller.calls.completed.visible.single;
+    controller.playback.play(entry);
+    expect(controller.playback.activePath, 'playing');
+    expect(controller.playback.isPlaying, isTrue);
+
+    controller.clearCalls();
+    expect(controller.playback.activePath, isNull);
+    expect(controller.playback.isPlaying, isFalse);
+    expect(bridge.audioCalls.last['command'], 'stop');
+    expect(controller.calls.completed.visible, isEmpty);
+    expect(controller.calls.dropped, hasLength(1));
+    expect(controller.avoidedTalkgroups, contains(key));
+    expect(controller.catalogue.units, isNotEmpty);
   });
 }

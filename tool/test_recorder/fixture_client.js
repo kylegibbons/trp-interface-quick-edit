@@ -61,6 +61,7 @@ export class TrunkClient {
       historyExtra: 0,
       historyNext: null,
       callsQueryOlder: false,
+      extendedHistory: false,
     };
     this._generatedCallId = 0;
 
@@ -163,10 +164,27 @@ export class TrunkClient {
       return;
     }
     const fixtures = this._fixtures;
-    this._dispatchMessage(structuredClone(fixtures.config));
+    this._dispatchMessage(this._greetingConfig(fixtures.config));
     this._dispatchMessage(structuredClone(fixtures.unitNames));
     this._dispatchMessage(structuredClone(fixtures.mdcUnits));
     this._dispatchMessage(structuredClone(fixtures.talkgroups));
+    if (this.scenario.extendedHistory) {
+      this._dispatchMessage({
+        type: "talkgroups",
+        system: "conv",
+        talkgroups: [
+          {
+            number: 154325,
+            mode: "Analog",
+            alphaTag: "Analog Fire",
+            description: "Analog Fire",
+            tag: "Fire",
+            priority: 1,
+            ignore: false,
+          },
+        ],
+      });
+    }
     this._dispatchMessage(this._historyMessage(fixtures.history));
     this.connected = true;
     const hello = structuredClone(fixtures.hello);
@@ -180,6 +198,118 @@ export class TrunkClient {
     this._emit("change", this);
     this._emitConnection(true);
     this._flushQueue();
+  }
+
+  _greetingConfig(base) {
+    const message = structuredClone(base);
+    if (!this.scenario.extendedHistory) {
+      return message;
+    }
+    const config = message.config || (message.config = {});
+    const conventional = Array.isArray(config.conventional)
+      ? config.conventional
+      : (config.conventional = []);
+    if (!conventional.some((system) => system.shortName === "conv")) {
+      conventional.push({
+        id: 9,
+        shortName: "conv",
+        name: "Conventional",
+        type: "conventional",
+        enabled: true,
+        channels: [],
+      });
+    }
+    return message;
+  }
+
+  _analogCallEntry() {
+    const entries = this._fixtures.history.entries || [];
+    const template =
+      entries.find((entry) => entry.audio !== false) ?? entries[0];
+    if (!template) {
+      return null;
+    }
+    const entry = structuredClone(template);
+    const startMs = 1798465000000;
+    entry.path = "conv/2026/12/28/201-1798465000_154325000";
+    entry.audio = true;
+    entry.json = true;
+    entry.record = entry.record || {};
+    const record = entry.record;
+    record.call_num = 4;
+    record.transmission_id = "test-conv-657-1798465000000";
+    record.system_id = 9;
+    record.short_name = "conv";
+    record.site = "Channel 1";
+    record.site_id = 10;
+    record.start_time = 1798465000;
+    record.stop_time = 1798465004;
+    record.start_time_ms = startMs;
+    record.stop_time_ms = startMs + 4000;
+    record.call_length = 4;
+    record.call_length_ms = 4000;
+    record.talkgroup = 154325;
+    delete record.talkgroup_tag;
+    delete record.talkgroupTag;
+    delete record.talkgroup_description;
+    record.freq = 154325000;
+    record.system_type = "conventional";
+    record.audio_type = "analog";
+    record.voice_mode = "analog";
+    delete record.copies;
+    record.freqList = [
+      {
+        freq: 154325000,
+        time: 1798465000,
+        pos: 0,
+        len: 4,
+        error_count: 0,
+        spike_count: 0,
+      },
+    ];
+    record.errorList = [];
+    record.srcList = [
+      {
+        src: 657,
+        time: 1798465000,
+        pos: 0,
+        emergency: 0,
+        encrypted: 0,
+        duplex: 0,
+        mode: 0,
+        priority: 0,
+        signal_system: "",
+        tag: "",
+        tag_ota: "Alpha 657",
+      },
+      {
+        src: 7187,
+        time: 1798465001.5,
+        pos: 1.5,
+        emergency: 1,
+        encrypted: 0,
+        duplex: 0,
+        mode: 0,
+        priority: 0,
+        signal_system: "MDC1200",
+        tag: "Medic 13",
+        tag_ota: "OTA 7187",
+      },
+      {
+        src: 657,
+        time: 1798465002.5,
+        pos: 2.5,
+        emergency: 0,
+        encrypted: 0,
+        duplex: 0,
+        mode: 0,
+        priority: 0,
+        signal_system: "",
+        tag: "",
+        tag_ota: "Alpha 657",
+      },
+    ];
+    return entry;
   }
 
   _historyMessage(base) {
@@ -206,6 +336,12 @@ export class TrunkClient {
         entry.record.call_length_ms = 4000;
         entry.record.talkgroup_tag = `Archived ${index + 1}`;
         entries.push(entry);
+      }
+    }
+    if (this.scenario.extendedHistory) {
+      const analog = this._analogCallEntry();
+      if (analog) {
+        entries.push(analog);
       }
     }
     message.entries = entries;

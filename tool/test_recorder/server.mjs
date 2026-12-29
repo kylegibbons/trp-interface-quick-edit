@@ -69,6 +69,7 @@ const DEFAULT_SCENARIO = {
   historyExtra: 0,
   historyNext: null,
   callsQueryOlder: false,
+  extendedHistory: false,
 };
 
 export function startTestRecorder({
