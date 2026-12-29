@@ -1,0 +1,24 @@
+{
+  "type": "talkgroups",
+  "system": "test",
+  "talkgroups": [
+    {
+      "number": 101,
+      "mode": "P25",
+      "alphaTag": "Fire Dispatch",
+      "description": "Fire Dispatch",
+      "tag": "Fire",
+      "priority": 1,
+      "ignore": false
+    },
+    {
+      "number": 102,
+      "mode": "P25",
+      "alphaTag": "Ops",
+      "description": "Ops",
+      "tag": "Public Works",
+      "priority": 1,
+      "ignore": false
+    }
+  ]
+}

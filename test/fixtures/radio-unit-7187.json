@@ -1,0 +1,77 @@
+{
+  "type": "radioResult",
+  "affiliations": [
+    {
+      "alphaTag": "Fire Dispatch",
+      "t": 1798466535,
+      "tg": 101
+    }
+  ],
+  "id": "5",
+  "partners": [
+    {
+      "alias": "Engine 3",
+      "n": 2,
+      "unit": 1795
+    }
+  ],
+  "recent": [
+    {
+      "alphaTag": "Ops",
+      "secs": 2.5,
+      "t": 1798463135,
+      "tg": 102
+    },
+    {
+      "alphaTag": "Fire Dispatch",
+      "secs": 3.8,
+      "t": 1798465835,
+      "tg": 101
+    },
+    {
+      "alphaTag": "Fire Dispatch",
+      "secs": 4.2,
+      "t": 1798466615,
+      "tg": 101
+    }
+  ],
+  "row": {
+    "aff": 101,
+    "affT": 1798466535,
+    "alias": "Medic 13",
+    "first": 1798293935,
+    "last": 1798466615,
+    "lastTx": 1798466615,
+    "new": false,
+    "partners": [],
+    "reg": true,
+    "tgs": [
+      [
+        101,
+        3
+      ],
+      [
+        102,
+        1
+      ]
+    ],
+    "tx": 4,
+    "txSecs": 31.4,
+    "unit": 7187
+  },
+  "system": "test",
+  "tgs": [
+    {
+      "alphaTag": "Fire Dispatch",
+      "n": 3,
+      "tg": 101
+    },
+    {
+      "alphaTag": "Ops",
+      "n": 1,
+      "tg": 102
+    }
+  ],
+  "unit": 7187,
+  "what": "unit"
+}

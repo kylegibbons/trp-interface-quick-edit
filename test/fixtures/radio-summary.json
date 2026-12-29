@@ -1,0 +1,24 @@
+{
+  "type": "radioResult",
+  "caps": {
+    "days": 365,
+    "radios": 20000,
+    "talkgroups": 5000
+  },
+  "id": "1",
+  "systems": {
+    "test": {
+      "baseline": true,
+      "newTgs": [],
+      "newUnits24h": 2,
+      "since": 1798293935,
+      "talkgroups": 2,
+      "tgs24h": 2,
+      "units": 5,
+      "units1h": 3,
+      "units24h": 4,
+      "unknownTgs24h": 2
+    }
+  },
+  "what": "summary"
+}

@@ -1,0 +1,146 @@
+{
+  "type": "callsResult",
+  "id": "18",
+  "entries": [
+    {
+      "path": "test/2026/12/28/101-1798463735_851012500",
+      "record": {
+        "call_num": 1,
+        "transmission_id": "test-101-7187-1798463735000",
+        "end_reason": "terminator",
+        "freq": 851012500,
+        "freq_error": -42,
+        "signal": 31.2,
+        "noise": 2.4,
+        "snr": 28.8,
+        "clean_voice_pct": 98.4,
+        "source_num": 1,
+        "recorder_num": 2,
+        "tdma_slot": 0,
+        "phase2_tdma": 0,
+        "start_time": 1798463735,
+        "stop_time": 1798463740,
+        "start_time_ms": 1798463735000,
+        "stop_time_ms": 1798463740000,
+        "emergency": 0,
+        "priority": 4,
+        "mode": 0,
+        "duplex": 0,
+        "encrypted": 0,
+        "algid": -1,
+        "key_id": -1,
+        "decrypted": 0,
+        "call_length": 5,
+        "call_length_ms": 5000,
+        "talkgroup": 101,
+        "talkgroup_tag": "Dispatch",
+        "talkgroup_description": "Example Dispatch",
+        "talkgroup_group_tag": "Fire",
+        "talkgroup_group": "Fire",
+        "nac": "293",
+        "color_code": -1,
+        "ran": -1,
+        "tone_mode": "off",
+        "tone_detected": "",
+        "tone_confidence": 0,
+        "audio_type": "digital",
+        "system_type": "p25",
+        "voice_mode": "p25",
+        "vocoder": "standard",
+        "short_name": "test",
+        "system_id": 7,
+        "site": "Main",
+        "site_id": 8,
+        "copies": [
+          {
+            "site_id": 8,
+            "site": "Main",
+            "fate": "duplicate",
+            "audio_ms": 0,
+            "clean_ms": 0,
+            "frames": 0,
+            "bad_frames": 0,
+            "error_count": 0,
+            "signal": null,
+            "snr": null
+          },
+          {
+            "site_id": 9,
+            "site": "Aux",
+            "preferred": true,
+            "audio_ms": 5000,
+            "clean_ms": 4850,
+            "frames": 100,
+            "bad_frames": 0,
+            "error_count": 3,
+            "signal": 35.1,
+            "snr": 30.2
+          }
+        ],
+        "freqList": [
+          {
+            "freq": 851012500,
+            "time": 1798463735,
+            "pos": 0,
+            "len": 5,
+            "error_count": 3,
+            "spike_count": 1
+          }
+        ],
+        "errorList": [
+          {
+            "pos": 0,
+            "len": 5,
+            "frames": 100,
+            "error_count": 3,
+            "bad_frames": 0,
+            "max_frame_errors": 2
+          }
+        ],
+        "srcList": [
+          {
+            "src": 7187,
+            "time": 1798463735,
+            "pos": 0,
+            "emergency": 0,
+            "encrypted": 0,
+            "duplex": 0,
+            "mode": 0,
+            "priority": 0,
+            "signal_system": "MDC1200",
+            "tag": "Stale Tag",
+            "tag_ota": "OTA 7187"
+          },
+          {
+            "src": 1795,
+            "time": 1798463737,
+            "pos": 1.75,
+            "emergency": 0,
+            "encrypted": 0,
+            "duplex": 0,
+            "mode": 0,
+            "priority": 0,
+            "signal_system": "",
+            "tag": "",
+            "tag_ota": ""
+          },
+          {
+            "src": 7187,
+            "time": 1798463738,
+            "pos": 3.25,
+            "emergency": 1,
+            "encrypted": 0,
+            "duplex": 0,
+            "mode": 0,
+            "priority": 0,
+            "signal_system": "MDC1200",
+            "tag": "Stale Tag",
+            "tag_ota": "OTA 7187"
+          }
+        ]
+      },
+      "audio": true,
+      "json": true
+    }
+  ]
+}

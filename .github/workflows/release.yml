@@ -1,0 +1,125 @@
+# Push a tag v<version> (the version in lib/app/app_version.dart and
+# build/web/interface.json) to test and build the interface, package it and
+# publish a GitHub release:
+#
+#   <id>-<version>.zip               one folder, <id>-<version>/, with build/web's files
+#   <id>-<version>-<file name>       each screenshot interface.json lists, on its own
+#   SHA256SUMS                       what the registry pins
+#   trp-quick-edit.json              the entry for TrunkRecorder/interfaces
+#
+# Each file also gets a build provenance attestation: a signed record that
+# GitHub Actions built it from this repository at the tagged commit. Check
+# one with `gh attestation verify <file> --repo <owner>/<repo>`.
+#
+# Pushes to the dev branch make an automatic GitHub prerelease instead:
+# .github/release_version.mjs picks the next minor version with
+# `-dev.<run number>`, rewrites lib/app/app_version.dart for the build, and the
+# release is published under a generated v<version> tag. Prereleases are not
+# listed in the interface registry; stable releases come from tags such as
+# v1.0.0.
+#
+# The names are what the recorder's installer and the registry look for:
+# keep them. .github/package.sh makes them (from the interface template's
+# release workflow); run it to see what a release will hold.
+name: Release
+
+on:
+  push:
+    branches: [dev]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # For the provenance attestations.
+      id-token: write
+      attestations: write
+    steps:
+      # v7+ detects the repository's SHA-256 object format before `git init`.
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Determine release version
+        id: version
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
+          RELEASE_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node .github/release_version.mjs "$RELEASE_REF" "$RELEASE_REF_NAME" "$RELEASE_RUN_NUMBER"
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in web/bridge.js tool/test_recorder/fixture_client.js; do
+            node --input-type=module --check < "$file"
+          done
+          node --check tool/test_recorder/server.mjs
+          node --check tool/browser_smoke.mjs
+          node --check tool/local_test.mjs
+          node --check tool/capture_screenshots.mjs
+          node --check .github/release_version.mjs
+          node --check .github/package.mjs
+          node --check .github/registry_entry.mjs
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Dart tests
+        run: flutter test
+
+      - name: Build web interface
+        run: dart run tool/build_interface.dart
+
+      - name: Browser smoke test
+        run: node tool/browser_smoke.mjs
+
+      - name: Package (checks interface.json, and that the tag is v<version>)
+        run: .github/package.sh "${{ steps.version.outputs.tag }}"
+
+      - name: Registry entry (TrunkRecorder/interfaces)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: node .github/registry_entry.mjs "${{ steps.version.outputs.tag }}"
+
+      - name: Build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Release notes (this version's section of CHANGELOG.md, if there is one)
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## [$RELEASE_VERSION]" 'index($0, v) == 1 {on = 1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md 2>/dev/null || true
+          if [ ! -s notes.md ] && [ "$GITHUB_REF" = "refs/heads/dev" ]; then
+            printf 'Automatic development prerelease from `dev` at `%s`.\n' "$GITHUB_SHA" > notes.md
+          fi
+          [ -s notes.md ] || node -e 'const fs = require("node:fs"); const m = JSON.parse(fs.readFileSync("build/web/interface.json", "utf8")); console.log(m.name, m.version)' > notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          body_path: notes.md
+          files: dist/*

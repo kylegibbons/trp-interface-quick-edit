@@ -1,0 +1,119 @@
+{
+  "type": "radioResult",
+  "hours": 168,
+  "id": "10",
+  "rows": [
+    {
+      "aff": 101,
+      "affT": 1798466535,
+      "alias": "Medic 13",
+      "first": 1798293935,
+      "last": 1798466615,
+      "lastTx": 1798466615,
+      "new": false,
+      "partners": [
+        [
+          1795,
+          2
+        ]
+      ],
+      "reg": true,
+      "tgs": [
+        [
+          101,
+          3
+        ],
+        [
+          102,
+          1
+        ]
+      ],
+      "tx": 4,
+      "txSecs": 31.4,
+      "unit": 7187
+    },
+    {
+      "aff": 101,
+      "affT": 1798466335,
+      "alias": "Engine 3",
+      "first": 1798380335,
+      "last": 1798466335,
+      "lastTx": 1798466335,
+      "new": false,
+      "partners": [
+        [
+          7187,
+          2
+        ]
+      ],
+      "reg": false,
+      "tgs": [
+        [
+          101,
+          2
+        ]
+      ],
+      "tx": 2,
+      "txSecs": 12.2,
+      "unit": 1795
+    },
+    {
+      "aff": null,
+      "affT": null,
+      "alias": "",
+      "first": 1798394735,
+      "last": 1798448735,
+      "lastTx": 1798448735,
+      "new": true,
+      "partners": [],
+      "reg": true,
+      "tgs": [
+        [
+          102,
+          1
+        ]
+      ],
+      "tx": 1,
+      "txSecs": 8.5,
+      "unit": 3002
+    },
+    {
+      "aff": null,
+      "affT": null,
+      "alias": "",
+      "first": 1798121135,
+      "last": 1798207535,
+      "lastTx": 1798207535,
+      "new": false,
+      "partners": [],
+      "reg": true,
+      "tgs": [
+        [
+          102,
+          1
+        ]
+      ],
+      "tx": 1,
+      "txSecs": 5,
+      "unit": 4003
+    },
+    {
+      "aff": 102,
+      "affT": 1798463735,
+      "alias": "",
+      "first": 1798459535,
+      "last": 1798463735,
+      "lastTx": null,
+      "new": true,
+      "partners": [],
+      "reg": null,
+      "tgs": [],
+      "tx": 0,
+      "txSecs": 0,
+      "unit": 2001
+    }
+  ],
+  "system": "test",
+  "total": 5,
+  "what": "units"
+}

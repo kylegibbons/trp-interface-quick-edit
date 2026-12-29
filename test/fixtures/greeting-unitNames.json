@@ -1,0 +1,22 @@
+{
+  "type": "unitNames",
+  "system": "test",
+  "unitNames": [
+    {
+      "unit": "7187",
+      "name": "Medic 13",
+      "origin": {
+        "kind": "edited",
+        "at": 1798466550
+      }
+    },
+    {
+      "unit": "1795",
+      "name": "Engine 3",
+      "origin": {
+        "kind": "edited",
+        "at": 1798466552
+      }
+    }
+  ]
+}

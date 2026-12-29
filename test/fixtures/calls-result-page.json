@@ -1,0 +1,81 @@
+{
+  "type": "callsResult",
+  "id": "17",
+  "entries": [
+    {
+      "path": "test/2026/12/28/102-1798464335_851037500",
+      "record": {
+        "call_num": 3,
+        "transmission_id": "test-102-7187-1798464335000",
+        "end_reason": "terminator",
+        "freq": 851037500,
+        "freq_error": -42,
+        "signal": 31.2,
+        "noise": 2.4,
+        "snr": 28.8,
+        "clean_voice_pct": 98.4,
+        "source_num": 1,
+        "recorder_num": 2,
+        "tdma_slot": 0,
+        "phase2_tdma": 0,
+        "start_time": 1798464335,
+        "stop_time": 1798464339,
+        "start_time_ms": 1798464335000,
+        "stop_time_ms": 1798464339000,
+        "emergency": 0,
+        "priority": 4,
+        "mode": 0,
+        "duplex": 0,
+        "encrypted": 0,
+        "algid": -1,
+        "key_id": -1,
+        "decrypted": 0,
+        "call_length": 4,
+        "call_length_ms": 4000,
+        "talkgroup": 102,
+        "talkgroup_tag": "Ops",
+        "talkgroup_description": "Example Ops",
+        "talkgroup_group_tag": "Public Works",
+        "talkgroup_group": "City",
+        "nac": "293",
+        "color_code": -1,
+        "ran": -1,
+        "tone_mode": "off",
+        "tone_detected": "",
+        "tone_confidence": 0,
+        "audio_type": "digital",
+        "system_type": "p25",
+        "voice_mode": "p25",
+        "vocoder": "standard",
+        "short_name": "test",
+        "system_id": 7,
+        "site": "Main",
+        "site_id": 8,
+        "freqList": [
+          {
+            "freq": 851037500,
+            "time": 1798464335,
+            "pos": 0,
+            "len": 4,
+            "error_count": 3,
+            "spike_count": 1
+          }
+        ],
+        "errorList": [
+          {
+            "pos": 0,
+            "len": 4,
+            "frames": 100,
+            "error_count": 3,
+            "bad_frames": 0,
+            "max_frame_errors": 2
+          }
+        ],
+        "srcList": []
+      },
+      "audio": false,
+      "json": true
+    }
+  ],
+  "next": "1798464335000:test/2026/12/28/102-1798464335_851037500"
+}

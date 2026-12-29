@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # v7+ detects the repository's SHA-256 object format before `git init`.
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in web/bridge.js tool/test_recorder/fixture_client.js; do
+            node --input-type=module --check < "$file"
+          done
+          node --check tool/test_recorder/server.mjs
+          node --check tool/browser_smoke.mjs
+          node --check tool/local_test.mjs
+          node --check tool/capture_screenshots.mjs
+          node --check .github/release_version.mjs
+          node --check .github/package.mjs
+          node --check .github/registry_entry.mjs
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Dart tests
+        run: flutter test
+
+      - name: Build web interface
+        run: dart run tool/build_interface.dart
+
+      - name: Browser smoke test
+        run: node tool/browser_smoke.mjs
+
+      - name: Validate release package
+        run: |
+          .github/package.sh
+          node .github/registry_entry.mjs

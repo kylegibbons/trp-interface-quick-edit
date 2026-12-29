@@ -1,0 +1,39 @@
+{
+  "type": "radioResult",
+  "hours": 24,
+  "id": "4",
+  "rows": [
+    {
+      "aff": 101,
+      "affT": 1798466535,
+      "alias": "Medic 13",
+      "first": 1798293935,
+      "last": 1798466615,
+      "lastTx": 1798466615,
+      "new": false,
+      "partners": [
+        [
+          1795,
+          2
+        ]
+      ],
+      "reg": true,
+      "tgs": [
+        [
+          101,
+          3
+        ],
+        [
+          102,
+          1
+        ]
+      ],
+      "tx": 4,
+      "txSecs": 31.4,
+      "unit": 7187
+    }
+  ],
+  "system": "test",
+  "total": 4,
+  "what": "units"
+}

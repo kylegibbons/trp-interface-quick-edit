@@ -1,0 +1,122 @@
+{
+  "type": "config",
+  "config": {
+    "configVersion": 1,
+    "sources": [],
+    "systems": [
+      {
+        "id": 7,
+        "shortName": "test",
+        "name": "Test System",
+        "type": "p25",
+        "enabled": true,
+        "unitNames": {
+          "mode": "ota"
+        },
+        "sites": [
+          {
+            "id": 8,
+            "name": "Main",
+            "enabled": true,
+            "controlChannelsHz": [
+              851012500
+            ],
+            "modulation": "auto",
+            "expect": {},
+            "voiceChannelsHz": []
+          }
+        ]
+      }
+    ],
+    "conventional": [],
+    "nextSystemId": 8,
+    "nextSiteId": 9,
+    "nextSourceId": 1,
+    "recording": {
+      "callTimeoutS": 3,
+      "conversationMode": true,
+      "recordUnknown": true,
+      "recordEncrypted": false,
+      "recordUnitToUnit": true,
+      "keepSilentCalls": false,
+      "keepNoiseCalls": false,
+      "minCallS": 0,
+      "maxCallS": 0,
+      "minTransmissionS": 0,
+      "normalizeAudio": true,
+      "digitalLevelDb": 0,
+      "analogLevelDb": 0,
+      "denoiseDb": 0,
+      "toneSteadyDb": 12,
+      "vocoder": "radio",
+      "ambeVocoder": "enhanced",
+      "quietDb": 12,
+      "archiveWav": true,
+      "archiveM4a": false,
+      "callLog": true,
+      "archiveFilesOnFailure": true,
+      "dataOnly": false,
+      "filenameFormat": "",
+      "captureDir": "/srv/trunk-pro/calls",
+      "prerollS": 1,
+      "maxRecorders": 32,
+      "dropDuplicateCalls": true,
+      "m4a": {
+        "encoder": "auto",
+        "bitrateKbps": 32
+      },
+      "ramSpool": {
+        "enabled": false,
+        "sizeMb": 256
+      }
+    },
+    "server": {
+      "bind": "127.0.0.1",
+      "port": 18080,
+      "autoStart": false,
+      "allowedOrigins": [],
+      "interfaces": {
+        "wall": {
+          "port": 18081,
+          "enabled": true,
+          "access": "listen",
+          "path": "/srv/trunk-pro/ui"
+        }
+      }
+    },
+    "log": {
+      "level": "info",
+      "console": true,
+      "file": false,
+      "dir": "",
+      "syslogFriendly": false,
+      "syslog": false,
+      "color": "",
+      "frequencyFormat": "mhz",
+      "talkgroupDisplayFormat": "id",
+      "statusAsString": true,
+      "controlWarnRatePerS": 10
+    },
+    "storage": {
+      "backend": "sqlite",
+      "url": "",
+      "retentionDays": 120,
+      "commitSeconds": 300,
+      "statsDays": 365,
+      "radioIndex": true,
+      "registryRadios": 20000,
+      "registryDays": 365,
+      "talkgroupIndex": true,
+      "siteActivity": true
+    },
+    "monitor": {
+      "checkHosts": [],
+      "checkEveryS": 15,
+      "networkChecks": true,
+      "timeServer": "pool.ntp.org",
+      "clockWarnMs": 250,
+      "checkUpdates": true
+    }
+  },
+  "version": 1
+}

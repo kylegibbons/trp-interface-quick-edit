@@ -1,0 +1,9 @@
+{
+  "auth": true,
+  "access": null,
+  "user": null,
+  "proxy": false,
+  "passkeys": true,
+  "passkeyOrigin": "http://localhost:8080",
+  "appSignIn": true
+}

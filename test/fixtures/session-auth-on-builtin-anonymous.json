@@ -1,0 +1,8 @@
+{
+  "auth": true,
+  "access": null,
+  "user": null,
+  "proxy": false,
+  "passkeys": false,
+  "appSignIn": true
+}

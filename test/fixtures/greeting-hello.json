@@ -1,0 +1,96 @@
+{
+  "type": "hello",
+  "version": "0.9.0",
+  "platform": "linux",
+  "computer": "test-host",
+  "startedAt": 1798466749,
+  "api": 1,
+  "configPath": "/srv/trunk-pro/config.json",
+  "surveyBands": [
+    {
+      "defaultOn": true,
+      "hiHz": 869000000,
+      "id": "800",
+      "label": "800 MHz",
+      "loHz": 851000000
+    },
+    {
+      "defaultOn": true,
+      "hiHz": 775000000,
+      "id": "700",
+      "label": "700 MHz",
+      "loHz": 769000000
+    },
+    {
+      "defaultOn": true,
+      "hiHz": 941000000,
+      "id": "900",
+      "label": "900 MHz",
+      "loHz": 935000000
+    },
+    {
+      "defaultOn": true,
+      "hiHz": 470000000,
+      "id": "uhf",
+      "label": "UHF",
+      "loHz": 450000000
+    },
+    {
+      "defaultOn": true,
+      "hiHz": 174000000,
+      "id": "vhf",
+      "label": "VHF",
+      "loHz": 136000000
+    },
+    {
+      "defaultOn": false,
+      "hiHz": 420000000,
+      "id": "uhf-fed",
+      "label": "UHF federal",
+      "loHz": 380000000
+    },
+    {
+      "defaultOn": false,
+      "hiHz": 450000000,
+      "id": "uhf-420",
+      "label": "UHF 420–450",
+      "loHz": 420000000
+    },
+    {
+      "defaultOn": false,
+      "hiHz": 470000000,
+      "id": "biz-uhf",
+      "label": "Business UHF",
+      "loHz": 451000000
+    },
+    {
+      "defaultOn": false,
+      "hiHz": 174000000,
+      "id": "biz-vhf",
+      "label": "Business VHF",
+      "loHz": 150800000
+    },
+    {
+      "defaultOn": false,
+      "hiHz": 512000000,
+      "id": "t-band",
+      "label": "T-band",
+      "loHz": 470000000
+    }
+  ],
+  "capabilities": [
+    "service",
+    "drivers",
+    "plugins",
+    "interfaces",
+    "host",
+    "keys",
+    "calls",
+    "history",
+    "tuneGain",
+    "releaseRadio",
+    "audioOpus",
+    "deflateText"
+  ],
+  "access": "control"
+}
