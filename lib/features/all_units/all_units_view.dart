@@ -874,12 +874,7 @@ class _AllUnitsViewState extends State<AllUnitsView> {
     CallEntry entry,
   ) {
     final theme = Theme.of(context);
-    final tag = entry.record.talkgroupTag.trim();
-    final talkgroupLabel = tag.isNotEmpty
-        ? tag
-        : (entry.record.talkgroupId != null
-              ? 'Talkgroup ${entry.record.talkgroupId}'
-              : 'Unknown talkgroup');
+    final talkgroupLabel = controller.callTalkgroupLabel(entry);
     return Container(
       key: Key(
         'unit-detail-call-${unitKey.systemId}-${unitKey.unit}-${entry.path}',

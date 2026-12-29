@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trp_quick_edit/domain/calls.dart';
+import 'package:trp_quick_edit/domain/talkgroups.dart';
+import 'package:trp_quick_edit/domain/unit_catalogue.dart';
 import 'package:trp_quick_edit/domain/unit_key.dart';
+
+import '../support/test_catalogue.dart';
 
 Map<String, dynamic> readFixture(String name) {
   final source = File('test/fixtures/$name').readAsStringSync();
@@ -438,5 +442,327 @@ void main() {
       expect(fresh.completed.cursor, isNull);
       expect(fresh.active, isEmpty);
     });
+  });
+
+  group('clear calls', () {
+    test('clears visible, queue, cursor and older error but keeps pending', () {
+      final pending = makeEntry(path: 'pending', startMs: 5000);
+      final completed = CompletedCalls(
+        visible: <CallEntry>[makeEntry(path: 'visible', startMs: 4000)],
+        pending: <CallEntry>[pending],
+        historyQueue: <CallEntry>[makeEntry(path: 'queued', startMs: 1000)],
+        cursor: 'cursor-1',
+        loadingOlder: true,
+        olderError: 'older failed',
+        requestedMoreCalls: true,
+      );
+
+      final cleared = completed.clear();
+      expect(cleared.visible, isEmpty);
+      expect(cleared.historyQueue, isEmpty);
+      expect(cleared.cursor, isNull);
+      expect(cleared.loadingOlder, isFalse);
+      expect(cleared.olderError, isNull);
+      expect(cleared.requestedMoreCalls, isFalse);
+      expect(cleared.pending.map((entry) => entry.path), <String>['pending']);
+    });
+
+    test(
+      'CallsState.clearCalls keeps pending, active, dropped and concluded',
+      () {
+        final state =
+            CallsState.fromGreeting(
+                  <CallEntry>[
+                    makeEntry(path: 'visible', startMs: 2000),
+                    makeEntry(path: 'queued', startMs: 1000),
+                  ],
+                  nextCursor: 'cursor-1',
+                  dropped: const <DroppedCall>[
+                    DroppedCall(callNum: 9, talkgroupId: 101),
+                  ],
+                )
+                .applyConcluded(
+                  makeEntry(path: 'pending', callNum: 5, startMs: 3000),
+                )
+                .beginOlderQuery()
+                .applyOlderPage(error: 'store off');
+
+        final cleared = state.clearCalls();
+        expect(cleared.completed.visible, isEmpty);
+        expect(cleared.completed.historyQueue, isEmpty);
+        expect(cleared.completed.cursor, isNull);
+        expect(cleared.completed.olderError, isNull);
+        expect(cleared.completed.loadingOlder, isFalse);
+        expect(cleared.completed.requestedMoreCalls, isFalse);
+        expect(cleared.completed.pending.map((entry) => entry.path), <String>[
+          'pending',
+        ]);
+        expect(cleared.dropped, hasLength(1));
+        expect(cleared.active, isEmpty);
+      },
+    );
+  });
+
+  group('talkgroup labels and named calls', () {
+    test('call label prefers tag, then catalogue name, then numeric id', () {
+      final catalogue = buildTestCatalogue();
+
+      final tagged = CallEntry(
+        path: 'tagged',
+        record: const CallRecord(
+          systemId: 7,
+          shortName: 'test',
+          startTimeMs: 1000,
+          talkgroupId: 101,
+          talkgroupTag: '  Dispatch  ',
+        ),
+      );
+      expect(talkgroupLabelForCall(tagged, catalogue), 'Dispatch');
+
+      final catalogueOnly = CallEntry(
+        path: 'catalogue-only',
+        record: const CallRecord(
+          systemId: 7,
+          shortName: 'test',
+          startTimeMs: 1000,
+          talkgroupId: 102,
+        ),
+      );
+      expect(talkgroupLabelForCall(catalogueOnly, catalogue), 'Ops');
+
+      final idOnly = CallEntry(
+        path: 'id-only',
+        record: const CallRecord(
+          systemId: 7,
+          shortName: 'test',
+          startTimeMs: 1000,
+          talkgroupId: 999,
+        ),
+      );
+      expect(talkgroupLabelForCall(idOnly, catalogue), 'Talkgroup 999');
+
+      const unknown = CallEntry(
+        path: 'unknown',
+        record: CallRecord(systemId: 7, shortName: 'test', startTimeMs: 1000),
+      );
+      expect(talkgroupLabelForCall(unknown, catalogue), 'Unknown talkgroup');
+
+      final unknownSystem = CallEntry(
+        path: 'unknown-system',
+        record: const CallRecord(
+          shortName: 'missing',
+          startTimeMs: 1000,
+          talkgroupId: 102,
+        ),
+      );
+      expect(talkgroupLabelForCall(unknownSystem, catalogue), 'Talkgroup 102');
+    });
+
+    test(
+      'analog/conventional call without talkgroup_tag uses catalogue name',
+      () {
+        var catalogue = UnitCatalogue.empty.withSystems(
+          SystemDirectory.empty.withConfig(<String, dynamic>{
+            'conventional': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 9,
+                'shortName': 'conv',
+                'name': 'Conventional',
+              },
+            ],
+          }),
+        );
+        catalogue = catalogue.withTalkgroups(9, const <int, String>{
+          42: 'Analog Fire',
+        });
+
+        final entry = CallEntry.fromJson(<String, dynamic>{
+          'path': 'conv/analog-1',
+          'record': <String, dynamic>{
+            'call_num': 1,
+            'transmission_id': 'conv-42-1',
+            'short_name': 'conv',
+            'start_time_ms': 1000,
+            'stop_time_ms': 3000,
+            'call_length_ms': 2000,
+            'talkgroup': 42,
+            'srcList': <Map<String, dynamic>>[
+              <String, dynamic>{'src': 123, 'pos': 0},
+            ],
+          },
+        });
+
+        expect(entry.record.talkgroupTag, isEmpty);
+        expect(talkgroupLabelForCall(entry, catalogue), 'Analog Fire');
+        expect(
+          talkgroupKeyForCall(entry, catalogue.systems),
+          const TalkgroupKey(9, 42),
+        );
+      },
+    );
+
+    test('frequency-like analog tags defer to the catalogue name', () {
+      final catalogue = buildTestCatalogue();
+      for (final tag in <String>['851.0375', '851037500', '851037 kHz']) {
+        final entry = CallEntry(
+          path: 'analog-$tag',
+          record: CallRecord(
+            systemId: 7,
+            shortName: 'test',
+            startTimeMs: 1000,
+            talkgroupId: 101,
+            talkgroupTag: tag,
+          ),
+        );
+        expect(talkgroupLabelForCall(entry, catalogue), 'Fire Dispatch');
+      }
+      const named = CallEntry(
+        path: 'named',
+        record: CallRecord(
+          systemId: 7,
+          shortName: 'test',
+          startTimeMs: 1000,
+          talkgroupId: 101,
+          talkgroupTag: 'Dispatch',
+        ),
+      );
+      expect(talkgroupLabelForCall(named, catalogue), 'Dispatch');
+    });
+
+    test('analog frequency-derived ids resolve catalogue name variants', () {
+      var catalogue = UnitCatalogue.empty.withSystems(
+        SystemDirectory.empty.withConfig(<String, dynamic>{
+          'conventional': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 9,
+              'shortName': 'conv',
+              'name': 'Conventional',
+            },
+          ],
+        }),
+      );
+      catalogue = catalogue.withTalkgroups(9, const <int, String>{
+        154325000: 'Analog Fire',
+      });
+      expect(
+        talkgroupLabelForKey(catalogue, const TalkgroupKey(9, 154325)),
+        'Analog Fire',
+      );
+      expect(
+        systemLabelForKey(catalogue, const TalkgroupKey(9, 154325)),
+        'conv',
+      );
+
+      var baseKeyCatalogue = catalogue.withTalkgroups(9, const <int, String>{
+        154325: 'Analog Base',
+      });
+      expect(
+        talkgroupLabelForKey(baseKeyCatalogue, const TalkgroupKey(9, 1543251)),
+        'Analog Base',
+      );
+    });
+
+    test(
+      'catalogue key helpers update with catalogue changes and fallbacks',
+      () {
+        var catalogue = buildTestCatalogue();
+        const known = TalkgroupKey(7, 101);
+        expect(talkgroupLabelForKey(catalogue, known), 'Fire Dispatch');
+        expect(systemLabelForKey(catalogue, known), 'test');
+
+        catalogue = catalogue.withTalkgroupsMessage(<String, dynamic>{
+          'type': 'talkgroups',
+          'system': 'test',
+          'talkgroups': <Map<String, dynamic>>[
+            <String, dynamic>{'number': 101, 'alphaTag': 'Fire Ops'},
+          ],
+        });
+        expect(talkgroupLabelForKey(catalogue, known), 'Fire Ops');
+
+        expect(
+          talkgroupLabelForKey(catalogue, const TalkgroupKey(7, 999)),
+          'Talkgroup 999',
+        );
+        expect(
+          systemLabelForKey(catalogue, const TalkgroupKey(99, 101)),
+          'System 99',
+        );
+      },
+    );
+
+    test(
+      'named-call classification requires explicit names on known systems',
+      () {
+        final catalogue = buildTestCatalogue().withAlias(7, 55, 'OTA 55');
+
+        CallEntry entryWithSources(
+          List<int> units, {
+          int? systemId = 7,
+          String? shortName = 'test',
+        }) {
+          return CallEntry(
+            path: 'call-${units.join('-')}',
+            record: CallRecord(
+              systemId: systemId,
+              shortName: shortName,
+              startTimeMs: 1000,
+              talkgroupId: 101,
+              srcList: <CallSource>[
+                for (final unit in units) CallSource(src: unit),
+              ],
+            ),
+          );
+        }
+
+        expect(
+          isCallAllExplicitlyNamed(entryWithSources(<int>[123]), catalogue),
+          isTrue,
+        );
+        expect(
+          isCallAllExplicitlyNamed(
+            entryWithSources(<int>[123, 291]),
+            catalogue,
+          ),
+          isTrue,
+        );
+        // Pattern/inherited and OTA-only names do not count.
+        expect(
+          isCallAllExplicitlyNamed(entryWithSources(<int>[657]), catalogue),
+          isFalse,
+        );
+        expect(
+          isCallAllExplicitlyNamed(entryWithSources(<int>[55]), catalogue),
+          isFalse,
+        );
+        // Mixed explicit and inherited sources do not count.
+        expect(
+          isCallAllExplicitlyNamed(
+            entryWithSources(<int>[123, 657]),
+            catalogue,
+          ),
+          isFalse,
+        );
+        // Unknown system.
+        expect(
+          isCallAllExplicitlyNamed(
+            entryWithSources(<int>[123], systemId: null, shortName: 'missing'),
+            catalogue,
+          ),
+          isFalse,
+        );
+        expect(
+          isCallAllExplicitlyNamed(
+            entryWithSources(<int>[123], systemId: 99),
+            catalogue,
+          ),
+          isFalse,
+        );
+        // Empty sources.
+        expect(
+          isCallAllExplicitlyNamed(entryWithSources(<int>[]), catalogue),
+          isFalse,
+        );
+      },
+    );
   });
 }

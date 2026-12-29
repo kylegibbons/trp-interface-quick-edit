@@ -615,3 +615,69 @@ allowed.
 - The registry entry is a standalone release asset, not part of the archive or `SHA256SUMS`; the
   archive remains the tested build and its provenance attestation still covers `dist/SHA256SUMS`.
   CI also generates and checks the entry after packaging.
+
+# UI improvements 3 decisions
+
+- Talkgroup labels for calls resolve in this order: the trimmed call `talkgroup_tag`, the live
+  catalogue name for the call's system and talkgroup, then `Talkgroup <id>`. Frequency-like tags on
+  conventional/analog calls defer to the catalogue name, and frequency-derived analog ids resolve
+  their catalogue channel-name variants. Recent calls, the call details dialog and All Units call
+  rows share this helper. Avoid entries stay keyed as `(systemId, talkgroupId)` in persistence and
+  resolve their labels live from the catalogue (`Talkgroup <id>` / `System <id>` fallbacks), so a
+  catalogue rename updates the avoided dialog. The controller tracks when the talkgroups catalogue
+  has loaded; the avoid picker, avoided count button/dialog and Hide named calls filter stay visible
+  but disabled until then, while per-card avoid buttons remain enabled.
+- Avoided talkgroups are shown by an `Avoided: N` count button instead of chips. Its dialog lists
+  avoided talkgroups sorted by label with a per-row **Allow** action (persists immediately; allowing
+  the last entry closes the dialog), a **Clear all** button with a nested confirmation dialog, and
+  **Close**. Cancel on the confirmation keeps the avoid dialog open; confirming clears and persists
+  all avoids before closing. The count button pulses only when an avoid is actually added from the
+  avoid picker or a call's avoid action, never on removal or a no-op. The avoid field width is
+  computed once when the catalogue first loads from the longest catalogue label across all
+  talkgroups (minimum 200 logical pixels, clamped to viewport width minus 24 px) and the overlay
+  uses the same width; search and avoidance filtering do not shrink it.
+- `Load N Calls` captures the pending paths before merging, replaces any previous highlights with
+  only the captured paths that render in the resulting visible list, clears scroll anchoring and
+  jumps the call list to the top after the frame. Highlights persist until the next load or until
+  the call leaves the rendered list for any reason (clear, avoid filtering, reset, 100-call cap
+  overflow into the queue, or Hide named calls filtering); they do not return later. Pending calls
+  arriving while scrolled still leave the list anchored until the button is pressed.
+- `Clear calls` clears the visible and queued calls, paging cursor and older error while retaining
+  pending calls (plus active/dropped tracking), stops playback when its active path is gone, and
+  advances a call-list generation that drops any stale in-flight response which would write calls,
+  queue, cursor or pending. Its header action is enabled only when at least one call is in the
+  visible list, including calls currently hidden by the rendering filter. The confirmation dialog
+  pauses any playing call; Cancel resumes from the same position and keeps the calls, while Confirm
+  clears and stops playback. The empty list shows the normal no-calls text; clearing retains the
+  catalogue, dropped calls, unit histories and persisted avoids, and only a later Load N Calls adds
+  pending calls back.
+- `Hide named calls` is a session-only toggle, not persisted; it survives Clear calls and greeting
+  resets, stays disabled until the catalogue loads, and keeps its session state across a greeting
+  reset. It hides a call only when it has at least one source and every source resolves to an
+  explicit own-row name on a known system; pattern/inherited/OTA-only names and empty sources do
+  not count. Hidden calls remain in the data for pending counts, loading, avoiding and clearing;
+  the hidden-call count appears only while the filter is active and counts calls hidden from the
+  current visible list. If every call is filtered the list shows a specific all-hidden message,
+  and `Load N Calls` stays enabled whenever pending calls exist.
+- Call cards label duration as `Length <m:ss|h:mm:ss>` from `call_length_ms` (then
+  `call_length`), or `Length —` when absent, and local 24-hour wall-clock `Started <time>` via
+  `MaterialLocalizations.formatTimeOfDay`. At the wide breakpoint the talkgroup title, short system
+  name and metadata share one heading line; narrow layouts keep title above system/metadata, and the
+  talkgroup is never repeated in the subheading. Call details opens a scrollable dialog showing
+  talkgroup name/id, short/full system name and id, full local start date/time, length, call and
+  transmission ids (with placeholders), frequency when present, Emergency/Encrypted pills only when
+  true, recording availability, path and resolved source units.
+- Timeline axis ticks sit at unique transmission block starts (zero-length blocks and duplicate
+  starts ignored; a first transmission within one second of the call start snaps to `0` and is not
+  drawn as a separate tick). Hover within 8 logical pixels of a tick shows a separate snap
+  indicator without moving the seek cursor until tap; taps within 8 px snap the seek target to that
+  tick (ties choose the earlier start), while taps outside the threshold use the pointer time. Unit
+  row labels and tooltips include the numeric radio ID in parentheses when known (`Medic 13 (7187)`
+  style, using the configured decimal/HEX/MDC formatting), while block labels keep the base name.
+- The fixture recorder's `extendedHistory` scenario adds a conventional `conv` system (id 9) and
+  catalogue talkgroup 154325 `Analog Fire` plus an analog call with no `talkgroup_tag` and mixed
+  explicit/OTA source units, alongside the existing named calls. `tool/browser_smoke.mjs` covers the
+  avoid count dialog/removal/width stability, Load N Calls scroll-to-top and highlight lifecycle,
+  Clear calls, Hide named calls, analog talkgroup naming, call details, metadata/heading layout,
+  timeline snapping and TGID labels. Store screenshots are retaken from the fixture recorder after
+  the UI changes and rewritten into `build/web`.
