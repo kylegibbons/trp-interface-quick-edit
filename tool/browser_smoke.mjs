@@ -1635,7 +1635,17 @@ async function main() {
       `n.getAttribute("role") === "button" && norm(n.textContent) === "Allow"`,
       "Allow button for Fire Dispatch",
     );
-    await sleep(250);
+    await cdp.waitFor(
+      "avoided talkgroup list to drop the allowed row",
+      `(() => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const dialog = document.querySelector('flt-semantics[role="alertdialog"]');
+        if (!dialog) return false;
+        const text = norm(Array.from(dialog.querySelectorAll("flt-semantics")).map((n) => (n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).join(" "));
+        return !text.includes("Fire Dispatch") && text.includes("Ops · test");
+      })()`,
+      4000,
+    );
     const avoidedAfterRemoval = await cdp.evaluate(
       `JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null")`,
     );
@@ -1673,26 +1683,26 @@ async function main() {
       `n.getAttribute("role") === "button" && norm(n.textContent) === "Cancel"`,
       "Cancel clear all avoided talkgroups",
     );
-    await sleep(200);
-    const afterClearAllCancel = await cdp.evaluate(`(() => {
-      const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
-      return {
-        dialog: Boolean(document.querySelector('flt-semantics[role="alertdialog"]')),
-        storage: JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null"),
-      };
-    })()`);
-    assert(
-      afterClearAllCancel.dialog &&
-        afterClearAllCancel.storage &&
-        afterClearAllCancel.storage.talkgroups.length === 1,
-      "cancelling Clear all did not keep the avoid dialog and avoided entry",
-      afterClearAllCancel,
+    await cdp.waitFor(
+      "avoid dialog to stay open after cancelling Clear all",
+      `(() => {
+        const dialogs = Array.from(document.querySelectorAll('flt-semantics[role="alertdialog"]'));
+        if (dialogs.length !== 1) return false;
+        const text = dialogs[0].textContent || "";
+        const stored = JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null");
+        return text.includes("Avoided talkgroups") && !text.includes("Clear all avoided talkgroups?") && stored && stored.talkgroups.length === 1;
+      })()`,
+      4000,
     );
     await ui.clickNode(
       `n.getAttribute("role") === "button" && norm(n.textContent) === "Close"`,
       "Close avoided talkgroups dialog",
     );
-    await sleep(200);
+    await cdp.waitFor(
+      "avoided talkgroups dialog to close",
+      `!document.querySelector('flt-semantics[role="alertdialog"]')`,
+      4000,
+    );
 
     await ui.reload({ clearStorage: false, height: 1000 });
     await ui.waitForText("Recent calls");
@@ -1888,14 +1898,15 @@ async function main() {
       `n.getAttribute("role") === "button" && norm(n.textContent) === "Cancel"`,
       "Cancel clear calls",
     );
-    await sleep(150);
-    const afterClearCancel = await cdp.evaluate(
+    await cdp.waitFor(
+      "Clear calls dialog to close with calls intact after cancel",
       `(() => {
+        if (document.querySelector('flt-semantics[role="alertdialog"]')) return false;
         const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
         return Array.from(document.querySelectorAll("flt-semantics")).some((n) => n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Analog Fire"));
       })()`,
+      4000,
     );
-    assert(afterClearCancel, "cancelling Clear calls removed calls");
     await ui.clickNode(
       `n.getAttribute("role") === "button" && norm(n.textContent) === "Clear calls"`,
       "Clear calls button for confirmation",
