@@ -702,8 +702,50 @@ class UnitCatalogue {
   String? aliasFor(UnitKey key) => aliases[key.systemId]?[key.unit];
 
   String? talkgroupName(int systemId, int talkgroupId) {
-    final name = talkgroupNames[systemId]?[talkgroupId]?.trim();
-    return name == null || name.isEmpty ? null : name;
+    final names = talkgroupNames[systemId];
+    if (names == null || names.isEmpty) {
+      return null;
+    }
+    final direct = _cleanTalkgroupName(names[talkgroupId]);
+    if (direct != null) {
+      return direct;
+    }
+    if (talkgroupId < 100000) {
+      return null;
+    }
+    for (final candidate in _analogTalkgroupCandidates(talkgroupId)) {
+      final name = _cleanTalkgroupName(names[candidate]);
+      if (name != null) {
+        return name;
+      }
+    }
+    for (final entry in names.entries) {
+      if (entry.key >= 1000000 &&
+          (entry.key ~/ 1000 == talkgroupId ||
+              (entry.key / 1000).round() == talkgroupId)) {
+        final name = _cleanTalkgroupName(entry.value);
+        if (name != null) {
+          return name;
+        }
+      }
+    }
+    return null;
+  }
+
+  static String? _cleanTalkgroupName(String? value) {
+    final trimmed = value?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  static List<int> _analogTalkgroupCandidates(int talkgroupId) {
+    final candidates = <int>[];
+    if (talkgroupId >= 1000000) {
+      final base = talkgroupId ~/ 10;
+      candidates.add(base);
+      candidates.add(base * 1000);
+    }
+    candidates.add(talkgroupId * 1000);
+    return candidates;
   }
 
   String? talkgroupNameFor(int systemId, int talkgroupId) =>

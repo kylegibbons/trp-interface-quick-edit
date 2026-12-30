@@ -112,6 +112,161 @@ CallTimeline layoutCallTimeline(CallRecord record) {
   return layoutTimeline(lengthMs: record.lengthMs, sources: record.srcList);
 }
 
+const double _startMergeThresholdMs = 1000.0;
+
+List<double> _rawTransmissionStartFractions(CallTimeline timeline) {
+  final lengthMs = timeline.lengthMs;
+  if (!lengthMs.isFinite || lengthMs <= 0) {
+    return const <double>[];
+  }
+  final fractions = <double>[];
+  final seen = <double>{};
+  for (final block in timeline.blocks) {
+    if (!block.durationMs.isFinite || block.durationMs <= 0) {
+      continue;
+    }
+    if (!block.startMs.isFinite) {
+      continue;
+    }
+    final fraction = _clamp(block.startMs, lengthMs) / lengthMs;
+    if (seen.add(fraction)) {
+      fractions.add(fraction);
+    }
+  }
+  fractions.sort();
+  return List<double>.unmodifiable(fractions);
+}
+
+bool _firstStartWithinThreshold(CallTimeline timeline, List<double> starts) {
+  if (starts.isEmpty) {
+    return false;
+  }
+  return starts.first * timeline.lengthMs <= _startMergeThresholdMs + 1e-9;
+}
+
+/// Unique transmission-start fractions in `[0, 1]`, used as snap targets.
+///
+/// Block starts are clamped to the timeline, and zero-length blocks or
+/// duplicate starts are ignored. When the first transmission starts within
+/// one second of the beginning of the call, it snaps to `0` instead.
+List<double> transmissionStartFractions(CallTimeline timeline) {
+  final starts = _rawTransmissionStartFractions(timeline);
+  if (!_firstStartWithinThreshold(timeline, starts)) {
+    return starts;
+  }
+  return List<double>.unmodifiable(<double>[0, ...starts.skip(1)]);
+}
+
+/// Transmission-start fractions converted to pixel positions along [width].
+List<double> transmissionStartPositions(CallTimeline timeline, double width) {
+  if (!width.isFinite || width <= 0) {
+    return const <double>[];
+  }
+  return List<double>.unmodifiable(
+    transmissionStartFractions(timeline).map((fraction) => fraction * width),
+  );
+}
+
+/// Visible tick fractions for a timeline.
+///
+/// The first transmission is omitted when it starts within one second of the
+/// call start; that snap target is already at the beginning of the timeline.
+List<double> transmissionTickFractions(CallTimeline timeline) {
+  final starts = _rawTransmissionStartFractions(timeline);
+  if (!_firstStartWithinThreshold(timeline, starts)) {
+    return starts;
+  }
+  return List<double>.unmodifiable(starts.skip(1));
+}
+
+/// Visible tick fractions converted to pixel positions along [width].
+List<double> transmissionTickPositions(CallTimeline timeline, double width) {
+  if (!width.isFinite || width <= 0) {
+    return const <double>[];
+  }
+  return List<double>.unmodifiable(
+    transmissionTickFractions(timeline).map((fraction) => fraction * width),
+  );
+}
+
+/// Snaps [fraction] to the nearest transmission start within [threshold]
+/// fraction units, preferring the earlier start on ties. Otherwise returns the
+/// clamped pointer fraction.
+double snapTimelineFraction(
+  CallTimeline timeline,
+  double fraction, {
+  double threshold = double.infinity,
+}) {
+  final pointer = _clampFraction(fraction);
+  if (threshold < 0) {
+    return pointer;
+  }
+  final starts = transmissionStartFractions(timeline);
+  if (starts.isEmpty) {
+    return pointer;
+  }
+  var best = pointer;
+  var bestDistance = double.infinity;
+  for (final start in starts) {
+    final distance = (start - pointer).abs();
+    if (distance < bestDistance - _snapEpsilon) {
+      bestDistance = distance;
+      best = start;
+    }
+  }
+  if (bestDistance <= threshold + _snapEpsilon) {
+    return best;
+  }
+  return pointer;
+}
+
+/// Snaps a pointer [offset] along a timeline of [width] pixels to the nearest
+/// transmission start within [threshold] pixels, preferring the earlier start
+/// on ties. Returns the resulting fraction.
+double snapTimelinePosition(
+  CallTimeline timeline,
+  double offset,
+  double width, {
+  double threshold = 8,
+}) {
+  if (!width.isFinite || width <= 0 || !offset.isFinite) {
+    return 0;
+  }
+  final pointer = _clampFraction(offset / width);
+  if (threshold < 0) {
+    return pointer;
+  }
+  final starts = transmissionStartFractions(timeline);
+  if (starts.isEmpty) {
+    return pointer;
+  }
+  var best = pointer;
+  var bestDistance = double.infinity;
+  for (final start in starts) {
+    final distance = (start - pointer).abs() * width;
+    if (distance < bestDistance - _snapEpsilon) {
+      bestDistance = distance;
+      best = start;
+    }
+  }
+  if (bestDistance <= threshold + _snapEpsilon) {
+    return best;
+  }
+  return pointer;
+}
+
+const double _snapEpsilon = 1e-9;
+
+double _clampFraction(double fraction) {
+  if (!fraction.isFinite || fraction <= 0) {
+    return 0;
+  }
+  if (fraction >= 1) {
+    return 1;
+  }
+  return fraction;
+}
+
 /// Converts a click fraction along a call timeline into seek seconds.
 ///
 /// Non-finite or out-of-range fractions clamp to the timeline, and a zero or

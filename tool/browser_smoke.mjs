@@ -645,6 +645,7 @@ async function main() {
         reload,
         findNode,
         clickNode,
+        clickAt,
         dragAt,
         wheelAt,
         waitForText,
@@ -1158,7 +1159,7 @@ async function main() {
       "pause for the first playable call",
     );
     await ui.clickNode(
-      'n.getAttribute("role") === "button" && norm(n.textContent) === "" && !n.getAttribute("aria-label") && n.getBoundingClientRect().width > 300 && n.getBoundingClientRect().height <= 20',
+      'n.getAttribute("role") === "button" && norm(n.textContent) === "" && !n.getAttribute("aria-label") && n.getBoundingClientRect().width > 300 && n.getBoundingClientRect().height <= 40',
       "completed-call timeline axis",
       { fractionX: 0.1 },
     );
@@ -1286,18 +1287,48 @@ async function main() {
       "scrolled Recent calls moved while a new call was pending",
       { before: scrollAnchor, after: anchorAfter },
     );
-    await ui.wheelAt(640, 440, -600, { times: 8 });
     await ui.waitForText("Load 1 Call", 5000);
     await ui.clickNode(
       `norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Load 1 Call")`,
       "Load calls button in the Recent calls header",
     );
     await ui.waitForText("Live prepend", 6000);
+    const prependNode = await ui.findNode(
+      'norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Live prepend")',
+      "new call at the top after loading while scrolled",
+      { requireVisible: true },
+    );
+    assert(
+      prependNode.y < 520,
+      "Load calls did not scroll the list to the top",
+      { prependNode, scrollAnchor },
+    );
+    await cdp.waitFor(
+      "new badge on the loaded call",
+      `Array.from(document.querySelectorAll("flt-semantics")).some((n) => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const text = norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || ""));
+        return text.includes("Live prepend") && text.includes("New");
+      })`,
+      4000,
+    );
+    await sleep(600);
+    const prependStillNew = await cdp.evaluate(
+      `Array.from(document.querySelectorAll("flt-semantics")).some((n) => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const text = norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || ""));
+        return text.includes("Live prepend") && text.includes("New");
+      })`,
+    );
+    assert(
+      prependStillNew,
+      "New highlight did not persist until the next Load calls press",
+    );
 
     await ui.reload({ clearStorage: true, height: 700 });
     await ui.waitForText("Recent calls");
     const opsBefore = await ui.findNode(
-      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops")',
+      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops test")',
       "Ops call at the top of Recent calls",
     );
     const topPath = "test/2026/12/28/902-1798470660_851000000";
@@ -1322,7 +1353,7 @@ async function main() {
       "new call title at the top of Recent calls",
     );
     const opsAfter = await ui.findNode(
-      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops")',
+      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops test")',
       "Ops call after the new call was loaded",
     );
     assert(
@@ -1331,26 +1362,61 @@ async function main() {
       { opsBefore, opsAfter, topNode },
     );
 
-    // Short system name tooltip, timeline labels, space-to-pause, avoided
-    // talkgroup chips/picker and persisted avoidance.
+    const secondTopPath = "test/2026/12/28/903-1798470720_851000000";
+    await cdp.evaluate(
+      `window.__trunkFixture.pushConcludedCall({ path: ${quote(secondTopPath)}, tag: "Live second", startMs: 1798470720000 })`,
+    );
+    await ui.waitForText("Load 1 Call", 5000);
+    await ui.clickNode(
+      `norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Load 1 Call")`,
+      "Load calls button for the second top call",
+    );
+    await ui.waitForText("Live second", 5000);
+    const highlightCards = await cdp.evaluate(
+      `Array.from(document.querySelectorAll("flt-semantics")).filter((n) => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const text = norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || ""));
+        return text.includes("Live second") && text.includes("New");
+      })`,
+    );
+    const oldHighlight = await cdp.evaluate(
+      `Array.from(document.querySelectorAll("flt-semantics")).some((n) => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const text = norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || ""));
+        return text.includes("Live top") && text.includes("New");
+      })`,
+    );
+    assert(
+      highlightCards.length > 0 && !oldHighlight,
+      "next Load calls press did not replace the previous New highlight",
+      { highlightCards, oldHighlight },
+    );
+
+    // Short system name tooltip, call metadata, timeline labels/TGIDs,
+    // space-to-pause, avoided talkgroup count/picker/dialog and persisted
+    // avoidance.
     await ui.reload({ clearStorage: true, height: 1000 });
     await ui.waitForText("Recent calls");
     const systemNode = await ui.findNode(
-      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops test · Ops")',
+      'n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops test") && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Length 0:04")',
       "short system name and full-name tooltip on the Ops call",
     );
     assert(
       String(systemNode.aria || "").includes("Test System") &&
-        String(systemNode.aria || "").includes("test"),
-      "call did not expose the short system name and full-name tooltip",
+        String(systemNode.aria || "").includes("test") &&
+        String(systemNode.aria || "").includes("Started "),
+      "call did not expose the short system name, full-name tooltip, length and start time",
       systemNode,
     );
     const timelineText = await cdp.evaluate(
-      `Array.from(document.querySelectorAll("flt-semantics")).map((n) => (n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).join(" ")`,
+      `Array.from(document.querySelectorAll("flt-semantics")).map((n) => ((n.getAttribute("aria-label") || "") + " " + (n.textContent || ""))).join(" ")`,
     );
     assert(
-      timelineText.includes("0:04"),
-      "timeline end time was not shown above the timeline",
+      timelineText.includes("0:04") &&
+        timelineText.includes("Length 0:04") &&
+        timelineText.includes("Medic 13 (0x1C13)") &&
+        timelineText.includes("Engine 3 (1795)"),
+      "timeline end time or unit TGID labels were not shown",
       timelineText,
     );
     await ui.clickNode(enabledPlayButton, "enabled Play button for shortcuts");
@@ -1405,11 +1471,33 @@ async function main() {
     );
 
     const avoidInputSelector = 'input[aria-label*="Avoid talkgroup"]';
+    const avoidFieldWidth = () =>
+      cdp.evaluate(`(() => {
+        const input = document.querySelector(${quote(avoidInputSelector)});
+        const node = input && input.closest("flt-semantics");
+        return node ? node.getBoundingClientRect().width : null;
+      })()`);
     const avoidRect = await ui.inputRect(avoidInputSelector);
     assert(avoidRect, "searchable avoid talkgroup input was not rendered");
+    const initialAvoidFieldWidth = await avoidFieldWidth();
+    assert(
+      initialAvoidFieldWidth >= 200 &&
+        initialAvoidFieldWidth <= 1280 - 24,
+      "avoid talkgroup field width was not at least 200 px",
+      initialAvoidFieldWidth,
+    );
     await ui.setInputText(avoidInputSelector, "fire");
     await sleep(300);
     await ui.waitForText("Fire Dispatch · test", 3000);
+    const fireOption = await ui.findNode(
+      `n.getAttribute("role") === "button" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Fire Dispatch · test")`,
+      "Fire Dispatch option in avoid picker",
+    );
+    assert(
+      Math.abs(fireOption.width - initialAvoidFieldWidth) <= 1.5,
+      "avoid dropdown options did not match the field width",
+      { fieldWidth: initialAvoidFieldWidth, optionWidth: fireOption.width },
+    );
     const filteredOutOps = await cdp.evaluate(
       `!Array.from(document.querySelectorAll("flt-semantics")).some((n) => ((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Ops · test"))`,
     );
@@ -1426,7 +1514,7 @@ async function main() {
       })()`,
       5000,
     );
-    await ui.waitForText("Allow talkgroup", 3000);
+    await ui.waitForText("Avoided: 1", 3000);
     const avoidedAfterFire = await cdp.evaluate(
       `JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null")`,
     );
@@ -1441,6 +1529,18 @@ async function main() {
     );
 
     const avoidRectAfterFire = await ui.inputRect(avoidInputSelector);
+    const fieldWidthAfterFire = await avoidFieldWidth();
+    assert(
+      Math.abs(avoidRectAfterFire.width - avoidRect.width) <= 1 &&
+        Math.abs(fieldWidthAfterFire - initialAvoidFieldWidth) <= 1,
+      "avoid talkgroup field width changed after filtering and avoiding",
+      {
+        before: avoidRect.width,
+        after: avoidRectAfterFire.width,
+        fieldBefore: initialAvoidFieldWidth,
+        fieldAfter: fieldWidthAfterFire,
+      },
+    );
     await cdp.send("Input.dispatchMouseEvent", {
       type: "mousePressed",
       x: avoidRectAfterFire.x + avoidRectAfterFire.width / 2,
@@ -1456,6 +1556,15 @@ async function main() {
       clickCount: 1,
     });
     await ui.waitForText("Ops · test", 3000);
+    const opsOption = await ui.findNode(
+      `n.getAttribute("role") === "button" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Ops · test")`,
+      "Ops option after reopening the avoid picker",
+    );
+    assert(
+      Math.abs(opsOption.width - initialAvoidFieldWidth) <= 1.5,
+      "avoid dropdown width changed after avoiding an option",
+      { fieldWidth: initialAvoidFieldWidth, optionWidth: opsOption.width },
+    );
     const avoidedOptionStillShown = await cdp.evaluate(`(() => {
       const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
       return Array.from(document.querySelectorAll("flt-semantics")).some((n) => n.getAttribute("role") === "button" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Fire Dispatch · test"));
@@ -1506,19 +1615,343 @@ async function main() {
       "avoiding both talkgroups did not persist",
       avoidedAfterBoth,
     );
+
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.getAttribute("aria-label") || n.textContent).includes("Avoided: 2")`,
+      "Avoided talkgroups count button",
+    );
+    await ui.waitForText("Avoided talkgroups", 3000);
+    await ui.waitForText("Fire Dispatch · test", 3000);
+    await ui.waitForText("Ops · test", 3000);
+    const allowButtonCount = await cdp.evaluate(
+      `Array.from(document.querySelectorAll("flt-semantics")).filter((n) => n.getAttribute("role") === "button" && ((n.textContent || "").trim() === "Allow")).length`,
+    );
+    assert(
+      allowButtonCount === 2,
+      "avoided talkgroups dialog did not list one Allow button per row",
+      allowButtonCount,
+    );
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Allow"`,
+      "Allow button for Fire Dispatch",
+    );
+    await cdp.waitFor(
+      "avoided talkgroup list to drop the allowed row",
+      `(() => {
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        const dialog = document.querySelector('flt-semantics[role="alertdialog"]');
+        if (!dialog) return false;
+        const text = norm(Array.from(dialog.querySelectorAll("flt-semantics")).map((n) => (n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).join(" "));
+        return !text.includes("Fire Dispatch") && text.includes("Ops · test");
+      })()`,
+      4000,
+    );
+    const avoidedAfterRemoval = await cdp.evaluate(
+      `JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null")`,
+    );
+    assert(
+      avoidedAfterRemoval &&
+        avoidedAfterRemoval.talkgroups.length === 1 &&
+        avoidedAfterRemoval.talkgroups.every(
+          (entry) => entry.systemId === 7 && entry.talkgroupId === 102,
+        ),
+      "allowing an avoided talkgroup did not persist removal",
+      avoidedAfterRemoval,
+    );
+    const dialogAfterAllow = await cdp.evaluate(`(() => {
+      const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+      const dialog = document.querySelector('flt-semantics[role="alertdialog"]');
+      const text = dialog
+        ? norm(Array.from(dialog.querySelectorAll("flt-semantics")).map((n) => (n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).join(" "))
+        : "";
+      return { open: Boolean(dialog), hasFire: text.includes("Fire Dispatch"), hasOps: text.includes("Ops · test") };
+    })()`);
+    assert(
+      dialogAfterAllow.open &&
+        !dialogAfterAllow.hasFire &&
+        dialogAfterAllow.hasOps,
+      "allowing one avoided talkgroup did not keep the dialog open with the remaining row",
+      dialogAfterAllow,
+    );
+
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Clear all"`,
+      "Clear all avoided talkgroups button",
+    );
+    await ui.waitForText("Clear all avoided talkgroups?", 3000);
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Cancel"`,
+      "Cancel clear all avoided talkgroups",
+    );
+    await cdp.waitFor(
+      "avoid dialog to stay open after cancelling Clear all",
+      `(() => {
+        const dialogs = Array.from(document.querySelectorAll('flt-semantics[role="alertdialog"]'));
+        if (dialogs.length !== 1) return false;
+        const text = dialogs[0].textContent || "";
+        const stored = JSON.parse(localStorage.getItem("trp-quick-edit.avoided-talkgroups") || "null");
+        return text.includes("Avoided talkgroups") && !text.includes("Clear all avoided talkgroups?") && stored && stored.talkgroups.length === 1;
+      })()`,
+      4000,
+    );
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Close"`,
+      "Close avoided talkgroups dialog",
+    );
+    await cdp.waitFor(
+      "avoided talkgroups dialog to close",
+      `!document.querySelector('flt-semantics[role="alertdialog"]')`,
+      4000,
+    );
+
     await ui.reload({ clearStorage: false, height: 1000 });
     await ui.waitForText("Recent calls");
-    await ui.waitForText("Allow talkgroup", 5000);
+    await ui.waitForText("Avoided: 1", 5000);
     const remainingPersistedGroups = await cdp.evaluate(
       `(() => {
         const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
-        return Array.from(document.querySelectorAll("flt-semantics")).filter((n) => n.getAttribute("role") === "group" && (norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Ops") || norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Test System Dispatch"))).length;
+        const groups = Array.from(document.querySelectorAll("flt-semantics")).filter((n) => n.getAttribute("role") === "group").map((n) => norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")));
+        return {
+          ops: groups.filter((text) => text.includes("Test System Ops")).length,
+          dispatch: groups.filter((text) => text.includes("Test System Dispatch")).length,
+        };
       })()`,
     );
     assert(
-      remainingPersistedGroups === 0,
-      "avoided talkgroup calls reappeared after reload",
+      remainingPersistedGroups.ops === 0 &&
+        remainingPersistedGroups.dispatch >= 1,
+      "allowed talkgroup did not return while avoided talkgroup stayed hidden after reload",
       remainingPersistedGroups,
+    );
+
+    // Extended fixture scenario: analog talkgroup name, metadata, heading
+    // layout, details dialog, timeline snapping, TGID labels, hide-named and
+    // clear calls.
+    await ui.reload({
+      clearStorage: true,
+      height: 1200,
+      scenario: { extendedHistory: true },
+    });
+    await ui.waitForText("Recent calls");
+    await ui.waitForText("Analog Fire", 5000);
+    const analogPath = "conv/2026/12/28/201-1798465000_154325000";
+    const analogStart = new Date(1798465000000);
+    const analogStartLabel = `Started ${String(analogStart.getHours()).padStart(2, "0")}:${String(analogStart.getMinutes()).padStart(2, "0")}`;
+    await ui.waitForText("Length 0:04", 5000);
+    await ui.waitForText(analogStartLabel, 5000);
+    await ui.waitForText("Medic 13 (0x1C13)", 5000);
+    await ui.waitForText("Engine 3 (1795)", 5000);
+    await ui.waitForText("Alpha 657 (657)", 5000);
+    const analogCard = await ui.findNode(
+      `n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Analog Fire") && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Length 0:04")`,
+      "analog call card with catalogue talkgroup name",
+    );
+    const analogCardText = String(analogCard.aria || "");
+    assert(
+      analogCardText.includes("Analog Fire") &&
+        analogCardText.includes("conv") &&
+        analogCardText.includes("Conventional") &&
+        analogCardText.includes("Length 0:04") &&
+        analogCardText.includes(analogStartLabel) &&
+        !analogCardText.includes("Talkgroup 154325"),
+      "analog call did not resolve its catalogue talkgroup, system, length and start labels",
+      analogCard,
+    );
+
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).trim() === "Call details"`,
+      "analog call details button",
+    );
+    await cdp.waitFor(
+      "call details dialog",
+      `Boolean(document.querySelector('flt-semantics[role="alertdialog"]'))`,
+      4000,
+    );
+    const detailsText = await cdp.evaluate(
+      `(() => {
+        const dialog = document.querySelector('flt-semantics[role="alertdialog"]');
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        return dialog ? norm(dialog.textContent) : "";
+      })()`,
+    );
+    for (const expected of [
+      "Call details",
+      "Analog Fire (154325)",
+      "conv (Conventional) · ID 9",
+      "Started",
+      "Length",
+      "0:04",
+      "Call ID",
+      "4",
+      "Transmission ID",
+      "test-conv-657-1798465000000",
+      "Frequency",
+      "154.325 MHz (154325000 Hz)",
+      "Emergency",
+      "Recording",
+      "Available",
+      "Path",
+      analogPath,
+      "Source units",
+      "Alpha 657 (657), OTA 7187 (0x1C13)",
+    ]) {
+      assert(
+        detailsText.includes(expected),
+        `call details dialog missing ${JSON.stringify(expected)}`,
+        detailsText,
+      );
+    }
+    assert(
+      !detailsText.includes("Encrypted"),
+      "call details dialog showed an encrypted pill for an unencrypted call",
+      detailsText,
+    );
+    await ui.clickButton("Close", "close call details dialog");
+    await cdp.waitFor(
+      "call details dialog to close",
+      `!document.querySelector('flt-semantics[role="alertdialog"]')`,
+      4000,
+    );
+
+    const analogAxis = await ui.findNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "" && !n.getAttribute("aria-label") && n.getBoundingClientRect().width > 300 && n.getBoundingClientRect().height <= 40`,
+      "analog timeline axis",
+    );
+    await cdp.evaluate(`(() => {
+      window.__smokeSeekTargets = [];
+      const bridge = window.trpBridge;
+      if (!bridge.__smokeOrigSeekAudio) {
+        bridge.__smokeOrigSeekAudio = bridge.seekAudio;
+        bridge.seekAudio = (seconds, play) => {
+          window.__smokeSeekTargets.push(Number(seconds));
+          return bridge.__smokeOrigSeekAudio(seconds, play);
+        };
+      }
+      window.__smokeSemanticsPointerEvents = [];
+      document.querySelectorAll("flt-semantics-host, flt-semantics").forEach((node) => {
+        window.__smokeSemanticsPointerEvents.push([node, node.style.pointerEvents]);
+        node.style.pointerEvents = "none";
+      });
+      return true;
+    })()`);
+    await ui.clickAt(
+      analogAxis.x + analogAxis.width * 0.375 + 5,
+      analogAxis.cy,
+    );
+    await cdp.waitFor(
+      "tap near a transmission tick snapping to 1.5 seconds",
+      `(window.__smokeSeekTargets || []).some((seconds) => Math.abs(seconds - 1.5) < 0.02)`,
+      4000,
+    );
+    await ui.clickAt(analogAxis.x + analogAxis.width * 0.2, analogAxis.cy);
+    await cdp.waitFor(
+      "tap away from ticks keeping the pointer time",
+      `(window.__smokeSeekTargets || []).some((seconds) => Math.abs(seconds - 0.8) < 0.02)`,
+      4000,
+    );
+    const seekTargets = await cdp.evaluate("window.__smokeSeekTargets || []");
+    await cdp.evaluate(`(() => {
+      for (const [node, value] of window.__smokeSemanticsPointerEvents || []) {
+        node.style.pointerEvents = value;
+      }
+      window.__smokeSemanticsPointerEvents = [];
+      return true;
+    })()`);
+    assert(
+      seekTargets.some((seconds) => Math.abs(seconds - 1.5) < 0.02) &&
+        seekTargets.some((seconds) => Math.abs(seconds - 0.8) < 0.02),
+      "timeline snap did not seek to the snapped transmission start",
+      seekTargets,
+    );
+
+    await ui.clickNode(
+      `n.getAttribute("aria-label") === "Hide named calls"`,
+      "Hide named calls filter",
+    );
+    await ui.waitForText("2 hidden", 3000);
+    const hiddenState = await cdp.evaluate(`(() => {
+      const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+      const groups = Array.from(document.querySelectorAll("flt-semantics")).filter((n) => n.getAttribute("role") === "group").map((n) => norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")));
+      const chip = document.querySelector('flt-semantics[aria-label="Hide named calls"]');
+      return {
+        checked: chip ? chip.getAttribute("aria-checked") : null,
+        dispatch: groups.filter((text) => text.includes("Test System Dispatch")).length,
+        analog: groups.filter((text) => text.includes("Analog Fire") && text.includes("Length 0:04")).length,
+        ops: groups.filter((text) => text.includes("Test System Ops")).length,
+      };
+    })()`);
+    assert(
+      hiddenState.checked === "true" &&
+        hiddenState.dispatch === 0 &&
+        hiddenState.analog === 1 &&
+        hiddenState.ops === 1,
+      "Hide named calls did not hide only the explicitly named calls",
+      hiddenState,
+    );
+
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Clear calls"`,
+      "Clear calls button with filtered calls",
+    );
+    await ui.waitForText("Clear calls?", 3000);
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Cancel"`,
+      "Cancel clear calls",
+    );
+    await cdp.waitFor(
+      "Clear calls dialog to close with calls intact after cancel",
+      `(() => {
+        if (document.querySelector('flt-semantics[role="alertdialog"]')) return false;
+        const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+        return Array.from(document.querySelectorAll("flt-semantics")).some((n) => n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Analog Fire"));
+      })()`,
+      4000,
+    );
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Clear calls"`,
+      "Clear calls button for confirmation",
+    );
+    await ui.waitForText("Clear calls?", 3000);
+    await ui.clickNode(
+      `n.getAttribute("role") === "button" && norm(n.textContent) === "Clear calls"`,
+      "Confirm Clear calls",
+    );
+    await ui.waitForText("No completed calls yet.", 4000);
+    const afterClear = await cdp.evaluate(`(() => {
+      const norm = (value) => String(value == null ? "" : value).replace(/\\s+/g, " ").trim();
+      const chip = document.querySelector('flt-semantics[aria-label="Hide named calls"]');
+      const clear = Array.from(document.querySelectorAll("flt-semantics")).find((n) => n.getAttribute("role") === "button" && norm(n.textContent) === "Clear calls");
+      return {
+        checked: chip ? chip.getAttribute("aria-checked") : null,
+        hasAnalog: Array.from(document.querySelectorAll("flt-semantics")).some((n) => (n.textContent || "").includes("Analog Fire")),
+        clearDisabled: clear ? clear.getAttribute("aria-disabled") : null,
+      };
+    })()`);
+    assert(
+      afterClear.checked === "true" &&
+        !afterClear.hasAnalog &&
+        afterClear.clearDisabled === "true",
+      "Clear calls did not clear the list or keep session filter state",
+      afterClear,
+    );
+
+    await ui.reload({
+      clearStorage: true,
+      width: 390,
+      height: 900,
+      scenario: { extendedHistory: true },
+    });
+    await ui.waitForText("Recent calls");
+    await ui.waitForText("Analog Fire", 5000);
+    const phoneAnalogCard = await ui.findNode(
+      `n.getAttribute("role") === "group" && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Analog Fire") && norm((n.getAttribute("aria-label") || "") + " " + (n.textContent || "")).includes("Length 0:04")`,
+      "phone-width analog call card",
+    );
+    assert(
+      phoneAnalogCard.height > analogCard.height &&
+        phoneAnalogCard.width <= 390,
+      "phone layout did not use the stacked heading while wide used one line",
+      { wide: analogCard, phone: phoneAnalogCard },
     );
 
     // Save with success.
@@ -1791,7 +2224,7 @@ async function main() {
       "expanded unit call pause",
     );
     await ui.clickNode(
-      'n.getAttribute("role") === "button" && norm(n.textContent) === "" && !n.getAttribute("aria-label") && n.getBoundingClientRect().width > 300 && n.getBoundingClientRect().height <= 20',
+      'n.getAttribute("role") === "button" && norm(n.textContent) === "" && !n.getAttribute("aria-label") && n.getBoundingClientRect().width > 300 && n.getBoundingClientRect().height <= 40',
       "expanded call timeline axis",
       { fractionX: 0.2 },
     );

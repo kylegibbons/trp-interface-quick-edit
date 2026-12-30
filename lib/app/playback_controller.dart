@@ -141,6 +141,25 @@ class PlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stops the active call and clears its loaded state.
+  void stop() {
+    if (_activePath == null) {
+      return;
+    }
+    try {
+      _bridge.stopAudio();
+    } on Object catch (error) {
+      _error = '$error';
+    }
+    _activePath = null;
+    _playing = false;
+    _positionSeconds = 0;
+    _durationSeconds = null;
+    _pendingSeekSeconds = null;
+    _editPausedPath = null;
+    notifyListeners();
+  }
+
   /// Seeks [entry] to [seconds] and starts playback.
   ///
   /// A different call is stopped first; seeking a loaded call updates the

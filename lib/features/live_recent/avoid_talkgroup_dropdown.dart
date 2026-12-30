@@ -16,6 +16,7 @@ class AvoidTalkgroupDropdown extends StatefulWidget {
     required this.labelFor,
     required this.onSelected,
     required this.width,
+    this.enabled = true,
   });
 
   final List<TalkgroupKey> options;
@@ -23,6 +24,7 @@ class AvoidTalkgroupDropdown extends StatefulWidget {
   final String Function(TalkgroupKey key) labelFor;
   final ValueChanged<TalkgroupKey> onSelected;
   final double width;
+  final bool enabled;
 
   @override
   State<AvoidTalkgroupDropdown> createState() => _AvoidTalkgroupDropdownState();
@@ -60,6 +62,9 @@ class _AvoidTalkgroupDropdownState extends State<AvoidTalkgroupDropdown> {
   @override
   void didUpdateWidget(covariant AvoidTalkgroupDropdown oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _open) {
+      _closeOverlay();
+    }
     _locallyAvoided.removeWhere((key) => !widget.avoided.contains(key));
     final filtered = _filteredOptions();
     if (filtered.isEmpty) {
@@ -70,7 +75,7 @@ class _AvoidTalkgroupDropdownState extends State<AvoidTalkgroupDropdown> {
   }
 
   void _handleFocusChanged() {
-    if (_focusNode.hasFocus && !_open && mounted) {
+    if (_focusNode.hasFocus && !_open && mounted && widget.enabled) {
       _showOverlay();
     }
   }
@@ -89,6 +94,9 @@ class _AvoidTalkgroupDropdownState extends State<AvoidTalkgroupDropdown> {
   }
 
   void _showOverlay({int? highlight}) {
+    if (!widget.enabled) {
+      return;
+    }
     final filtered = _filteredOptions();
     final nextHighlight = filtered.isEmpty
         ? -1
@@ -168,7 +176,7 @@ class _AvoidTalkgroupDropdownState extends State<AvoidTalkgroupDropdown> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) {
+    if (!widget.enabled || event is KeyUpEvent) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -215,35 +223,42 @@ class _AvoidTalkgroupDropdownState extends State<AvoidTalkgroupDropdown> {
         child: OverlayPortal(
           controller: _overlayController,
           overlayChildBuilder: _buildOverlay,
-          child: TextField(
-            key: const Key('avoid-talkgroup-search'),
-            controller: _searchController,
-            focusNode: _focusNode,
-            onTap: () {
-              if (!_open) {
-                _showOverlay();
-              }
-            },
-            onChanged: (_) {
-              if (!_open) {
-                _showOverlay();
-              } else {
-                final filtered = _filteredOptions();
-                setState(() {
-                  _highlightedIndex = filtered.isEmpty ? -1 : 0;
-                });
-                _ensureHighlightedVisible();
-              }
-            },
-            decoration: InputDecoration(
-              labelText: 'Avoid talkgroup',
-              hintText: 'Search talkgroups',
-              prefixIcon: const Icon(Icons.block, size: 18),
-              suffixIcon: Icon(
-                _open ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+          child: SizedBox(
+            width: widget.width,
+            child: TextField(
+              key: const Key('avoid-talkgroup-search'),
+              controller: _searchController,
+              focusNode: _focusNode,
+              enabled: widget.enabled,
+              onTap: () {
+                if (!_open) {
+                  _showOverlay();
+                }
+              },
+              onChanged: (_) {
+                if (!widget.enabled) {
+                  return;
+                }
+                if (!_open) {
+                  _showOverlay();
+                } else {
+                  final filtered = _filteredOptions();
+                  setState(() {
+                    _highlightedIndex = filtered.isEmpty ? -1 : 0;
+                  });
+                  _ensureHighlightedVisible();
+                }
+              },
+              decoration: InputDecoration(
+                labelText: 'Avoid talkgroup',
+                hintText: 'Search talkgroups',
+                prefixIcon: const Icon(Icons.block, size: 18),
+                suffixIcon: Icon(
+                  _open ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                ),
+                border: const OutlineInputBorder(),
+                isDense: true,
               ),
-              border: const OutlineInputBorder(),
-              isDense: true,
             ),
           ),
         ),

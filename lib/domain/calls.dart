@@ -601,6 +601,12 @@ class CompletedCalls {
     );
   }
 
+  /// Clears the visible list, queue, cursor and older error while keeping
+  /// pending calls untouched.
+  CompletedCalls clear() {
+    return CompletedCalls(pending: pending, pageSize: pageSize);
+  }
+
   CompletedCalls resetForGreeting() {
     return CompletedCalls(pageSize: pageSize);
   }
@@ -904,6 +910,18 @@ class CallsState {
         next: next,
         error: error,
       ),
+      dropped: dropped,
+      concludedCallIds: _concludedCallIds,
+      concludedTransmissionIds: _concludedTransmissionIds,
+    );
+  }
+
+  /// Clears completed calls and paging state while retaining pending calls,
+  /// active calls, dropped calls and concluded identities.
+  CallsState clearCalls() {
+    return CallsState(
+      active: active,
+      completed: completed.clear(),
       dropped: dropped,
       concludedCallIds: _concludedCallIds,
       concludedTransmissionIds: _concludedTransmissionIds,

@@ -4,3 +4,6 @@ import 'external_navigation_stub.dart'
 
 /// Navigates the current page to a same-origin path (e.g. `/signin`).
 void navigateToPath(String path) => implementation.navigateToPath(path);
+
+/// Opens an external URL in a new browser tab.
+void openExternalUrl(String url) => implementation.openExternalUrl(url);

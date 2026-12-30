@@ -26,6 +26,14 @@ void main() {
     expect(find.byKey(const Key('app-version')), findsOneWidget);
     expect(find.text('v$appVersion'), findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
+    final issuesLink = find.byKey(const Key('github-issues-link'));
+    expect(issuesLink, findsOneWidget);
+    expect(find.byTooltip('GitHub issues'), findsOneWidget);
+    expect(tester.widget<IconButton>(issuesLink).onPressed, isNotNull);
+    expect(
+      tester.getCenter(issuesLink).dx,
+      lessThan(tester.getCenter(find.byKey(const Key('connection-status'))).dx),
+    );
     expect(find.text('Recent calls'), findsWidgets);
     expect(find.text('Live / Recent'), findsNothing);
     expect(_statusIcon(tester).icon, Icons.cloud_sync);
